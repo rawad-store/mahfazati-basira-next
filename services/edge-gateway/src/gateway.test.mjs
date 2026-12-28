@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { sanitizeInsightResponse, checkRateLimit } from './worker.mjs';
+import worker, { sanitizeInsightResponse, checkRateLimit, normalizeYahooQuote } from './worker.mjs';
 
 const env = { ALLOWED_ORIGINS: 'https://rawad-store.github.io' };
 
@@ -17,16 +17,58 @@ test('rejects disallowed Origin with 403 and allows configured Origin', async ()
   );
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://rawad-store.github.io');
+  const body = await ok.json();
+  assert.equal(body.version, '1.4.0');
 });
 
-test('validates stock symbol strictly on /api/quotes', async () => {
+test('validates symbol and normalizes live quote response on /api/quotes', async () => {
   const bad = await worker.fetch(new Request('https://gw.example/api/quotes?symbol=../../etc'), env);
   assert.equal(bad.status, 400);
 
-  const good = await worker.fetch(new Request('https://gw.example/api/quotes?symbol=COMI.CA'), env);
+  const mockFetch = async () => new Response(JSON.stringify({
+    chart: {
+      result: [{
+        meta: {
+          regularMarketPrice: 11.3,
+          chartPreviousClose: 11.27,
+          currency: 'EGP',
+          exchangeName: 'EGX',
+          regularMarketTime: 1798451000
+        }
+      }]
+    }
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+  const good = await worker.fetch(
+    new Request('https://gw.example/api/quotes?symbol=AMOC.CA'),
+    env,
+    undefined,
+    mockFetch
+  );
   assert.equal(good.status, 200);
   const body = await good.json();
-  assert.equal(body.symbol, 'COMI.CA');
+  assert.equal(body.symbol, 'AMOC.CA');
+  assert.equal(body.price, 11.3);
+  assert.equal(body.prev, 11.27);
+  assert.equal(body.currency, 'EGP');
+  assert.equal(body.chgPct, 0.266);
+
+  const failingFetch = async () => new Response('boom', { status: 503 });
+  const failRes = await worker.fetch(
+    new Request('https://gw.example/api/quotes?symbol=SWDY.CA'),
+    env,
+    undefined,
+    failingFetch
+  );
+  assert.equal(failRes.status, 502);
+});
+
+test('normalizeYahooQuote rejects invalid or missing price', () => {
+  assert.throws(() => normalizeYahooQuote('AMOC.CA', {}), /QUOTE_EMPTY_RESULT/);
+  assert.throws(
+    () => normalizeYahooQuote('AMOC.CA', { chart: { result: [{ meta: { regularMarketPrice: 0 } }] } }),
+    /QUOTE_INVALID_PRICE/
+  );
 });
 
 test('sanitizeInsightResponse rejects HTML and normalizes severity', () => {
@@ -65,7 +107,6 @@ test('rejects oversized AI payload (>64KB UTF-8 bytes) including multi-byte Arab
   );
   assert.equal(res.status, 413);
 
-  // 40,000 Arabic chars < 64KB in UTF-16 length, but ~80,000 bytes in UTF-8
   const arabicBig = 'م'.repeat(40_000);
   const resAr = await worker.fetch(
     new Request('https://gw.example/api/ai/insight', {

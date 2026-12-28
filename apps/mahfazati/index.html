@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
+  <title>محفظتي — الجيل الجديد (خزنة مشفّرة)</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="hdr">
+      <h1>محفظتي — الخزنة الآمنة</h1>
+      <p class="sub">تشفير محلي <code>AES-256-GCM</code> مع استيراد مباشر من نسخ <code>v555</code> الموحّدة وفحص جودة تلقائي</p>
+    </header>
+
+    <section class="panel" aria-label="فتح أو إنشاء الخزنة">
+      <h2>1. الخزنة المشفّرة (CryptoVault)</h2>
+      <div class="row-form">
+        <input id="passInput" type="password" placeholder="كلمة المرور (8 أحرف على الأقل)" autocomplete="off">
+        <button id="unlockBtn" type="button" class="btn">فتح الخزنة</button>
+        <button id="lockBtn" type="button" class="btn btn-sec">قفل</button>
+      </div>
+      <div class="row-form mt">
+        <label for="backupFile" class="lbl">استيراد نسخة موحّدة (<code>mahfazati_basira_daily_unified</code>):</label>
+        <input id="backupFile" type="file" accept="application/json,.json">
+        <button id="importBtn" type="button" class="btn">تحقق وتشفير وحفظ</button>
+      </div>
+      <p id="statusMsg" class="status" role="status"></p>
+    </section>
+
+    <section id="dashboard" class="hidden" aria-label="لوحة المؤشرات">
+      <section id="kpiGrid" class="kpis"></section>
+      <section id="reconPanel" class="panel"></section>
+      <section id="qualityPanel" class="panel"></section>
+    </section>
+  </main>
+  <script type="module" src="./src/app.mjs"></script>
+</body>
+</html>

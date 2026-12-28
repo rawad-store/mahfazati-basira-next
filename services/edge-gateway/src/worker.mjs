@@ -26,6 +26,7 @@ export function buildCorsHeaders(origin, allowedOrigins) {
 
 const MAX_RATE_KEYS = 5_000;
 const MAX_AI_BODY_BYTES = 64 * 1024;
+const QUOTE_TIMEOUT_MS = 5_000;
 
 export function checkRateLimit(clientKey, limit = 30, windowMs = 60_000, now = Date.now()) {
   if (rateBuckets.size > MAX_RATE_KEYS) {
@@ -44,6 +45,52 @@ export function checkRateLimit(clientKey, limit = 30, windowMs = 60_000, now = D
   fresh.push(now);
   rateBuckets.set(clientKey, fresh);
   return true;
+}
+
+export function normalizeYahooQuote(symbol, payload) {
+  const meta = payload?.chart?.result?.[0]?.meta;
+  if (!meta || typeof meta !== 'object') {
+    throw new Error('QUOTE_EMPTY_RESULT');
+  }
+  const price = Number(meta.regularMarketPrice);
+  const prev = Number(meta.chartPreviousClose ?? meta.previousClose);
+  if (!Number.isFinite(price) || price <= 0) {
+    throw new Error('QUOTE_INVALID_PRICE');
+  }
+  const safePrev = Number.isFinite(prev) && prev > 0 ? prev : price;
+  const chgPct = safePrev > 0 ? ((price - safePrev) / safePrev) * 100 : 0;
+  return {
+    symbol,
+    price: Math.round(price * 10000) / 10000,
+    prev: Math.round(safePrev * 10000) / 10000,
+    chgPct: Math.round(chgPct * 1000) / 1000,
+    currency: String(meta.currency || 'EGP').slice(0, 8),
+    exchange: String(meta.exchangeName || '').slice(0, 24),
+    marketTime: Number.isFinite(Number(meta.regularMarketTime)) ? Number(meta.regularMarketTime) * 1000 : Date.now(),
+    source: 'Yahoo Finance'
+  };
+}
+
+export async function fetchLiveQuote(symbol, env = {}, fetchImpl = globalThis.fetch) {
+  const baseUrl = String(env?.QUOTE_UPSTREAM_BASE || 'https://query1.finance.yahoo.com/v8/finance/chart')
+    .replace(/\/+$/, '');
+  const target = `${baseUrl}/${encodeURIComponent(symbol)}?range=1d&interval=1d`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), QUOTE_TIMEOUT_MS);
+  try {
+    const res = await fetchImpl(target, {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 MahfazatiBasiraGateway/1.4' },
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      throw new Error(`UPSTREAM_HTTP_${res.status}`);
+    }
+    const json = await res.json();
+    return normalizeYahooQuote(symbol, json);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function sanitizeInsightResponse(obj) {
@@ -83,7 +130,7 @@ function jsonResponse(body, status, headers = {}) {
 }
 
 export default {
-  async fetch(request, env = {}) {
+  async fetch(request, env = {}, ctx = undefined, fetchImpl = globalThis.fetch) {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin') || '';
     const allowedOrigins = parseAllowedOrigins(env);
@@ -106,7 +153,7 @@ export default {
     }
 
     if (url.pathname === '/api/health' && request.method === 'GET') {
-      return jsonResponse({ ok: true, service: 'mahfazati-basira-edge-gateway' }, 200, cors);
+      return jsonResponse({ ok: true, version: '1.4.0', service: 'mahfazati-basira-edge-gateway' }, 200, cors);
     }
 
     if (url.pathname === '/api/quotes' && request.method === 'GET') {
@@ -114,11 +161,12 @@ export default {
       if (!SYMBOL_RE.test(symbol)) {
         return jsonResponse({ error: 'INVALID_SYMBOL' }, 400, cors);
       }
-      return jsonResponse(
-        { symbol, status: 'proxy_ready', note: 'Wire upstream quote provider here with Edge Cache.' },
-        200,
-        { ...cors, 'Cache-Control': 'public, max-age=60' }
-      );
+      try {
+        const quote = await fetchLiveQuote(symbol, env, fetchImpl);
+        return jsonResponse(quote, 200, { ...cors, 'Cache-Control': 'public, max-age=60' });
+      } catch (err) {
+        return jsonResponse({ error: 'QUOTE_FETCH_FAILED', symbol, detail: String(err?.message || err) }, 502, cors);
+      }
     }
 
     if (url.pathname === '/api/ai/insight' && request.method === 'POST') {
@@ -149,7 +197,7 @@ export default {
         JSON.stringify(snapshot)
       ].join('\n');
 
-      const upstream = await fetch(endpoint, {
+      const upstream = await fetchImpl(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
