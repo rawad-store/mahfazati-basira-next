@@ -80,3 +80,6 @@ input[type="password"] {
 .ok { color: var(--ok); font-weight: 600; }
 .bad { color: var(--bad); font-weight: 600; }
 .warn { color: var(--warn); font-weight: 600; }
+
+.nav { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.nav a { text-decoration: none; color: #0f766e; font-weight: 600; font-size: 0.88rem; padding: 4px 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }

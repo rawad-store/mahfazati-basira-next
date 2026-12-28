@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
+  <title>بصيرة — محفظة البورصة (الجيل الجديد)</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="hdr">
+      <h1>بصيرة — تحليل محفظة البورصة</h1>
+      <p class="sub">قراءة مباشرة من خزنة <code>CryptoVault</code> المشفّرة دون تخزين نصي مكشوف</p>
+      <nav class="nav">
+        <a href="../hub/index.html">البوابة</a>
+        <a href="../mahfazati/index.html">محفظتي</a>
+        <a href="../daily/index.html">اليومي</a>
+      </nav>
+    </header>
+
+    <section class="panel" aria-label="فتح الخزنة">
+      <div class="row-form">
+        <input id="passInput" type="password" placeholder="كلمة مرور الخزنة" autocomplete="off">
+        <button id="unlockBtn" type="button" class="btn">فتح الخزنة</button>
+        <button id="lockBtn" type="button" class="btn btn-sec">قفل</button>
+      </div>
+      <p id="statusMsg" class="status" role="status"></p>
+    </section>
+
+    <section id="dashboard" class="hidden" aria-label="بيانات بصيرة">
+      <section id="kpiGrid" class="kpis"></section>
+      <section id="holdingsPanel" class="panel"></section>
+      <section id="flowsPanel" class="panel"></section>
+    </section>
+  </main>
+  <script type="module" src="./src/app.mjs"></script>
+</body>
+</html>
