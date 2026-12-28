@@ -1,0 +1,8 @@
+name = "mahfazati-basira-edge-gateway"
+main = "src/worker.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://rawad-store.github.io,http://localhost:5173"
+GEMINI_MODEL = "gemini-2.5-flash"
+# Store GEMINI_API_KEY via: wrangler secret put GEMINI_API_KEY

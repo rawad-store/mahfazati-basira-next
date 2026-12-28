@@ -1,0 +1,14 @@
+{
+  "name": "mahfazati-basira-next",
+  "private": true,
+  "version": "1.3.0",
+  "type": "module",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "test": "node --test packages/crypto-vault/src/vault.test.mjs packages/core-ledger/src/ledger.test.mjs packages/core-ledger/src/phase2.test.mjs services/edge-gateway/src/gateway.test.mjs",
+    "test:vault": "node --test packages/crypto-vault/src/vault.test.mjs",
+    "test:ledger": "node --test packages/core-ledger/src/ledger.test.mjs",
+    "audit:security": "node scripts/security-audit.mjs",
+    "verify": "npm test && npm run audit:security"
+  }
+}

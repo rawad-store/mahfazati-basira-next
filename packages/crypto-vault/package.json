@@ -1,0 +1,8 @@
+{
+  "name": "@mb/crypto-vault",
+  "version": "1.0.0-phase1",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  }
+}
