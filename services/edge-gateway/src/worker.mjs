@@ -169,7 +169,7 @@ export default {
     }
 
     if (url.pathname === '/api/health' && request.method === 'GET') {
-      return jsonResponse({ ok: true, version: '2.7.0', service: 'mahfazati-basira-edge-gateway' }, 200, cors);
+      return jsonResponse({ ok: true, version: '2.7.1', service: 'mahfazati-basira-edge-gateway' }, 200, cors);
     }
 
     if (url.pathname === '/api/quotes' && request.method === 'GET') {

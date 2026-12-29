@@ -20,7 +20,7 @@ test('rejects disallowed Origin with 403 and allows configured Origin', async ()
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://rawad-store.github.io');
   const body = await ok.json();
-  assert.equal(body.version, '2.7.0');
+  assert.equal(body.version, '2.7.1');
 });
 
 test('validates symbol and normalizes live quote response on /api/quotes', async () => {
