@@ -103,6 +103,28 @@ function fxRateFor(wlt, cur) {
   return 1;
 }
 
+/** يقرأ مصدر الخصم المحفوظ في وصف دفعة الزكاة: [zksrc:index:native] مع اسم الحساب وعملته. */
+function zakatSourceFrom(desc) {
+  const tag = String(desc || '').match(/\[zksrc:(\d+):([\d.]+)\]/);
+  if (!tag) return null;
+  const label = String(desc).match(/من: (.+?) \(([\d,.]+) ([A-Z]{3})\)/);
+  return { idx: Number(tag[1]), native: Number(tag[2]), name: label ? label[1] : '', cur: label ? label[3] : '' };
+}
+
+/** يختار حساب النقد المقصود: بالاسم والعملة أولًا، ثم بالرقم المحفوظ. */
+function cashIndexFor(wlt, src) {
+  const cash = wlt.cash || [];
+  const byName = cash.findIndex((c) => src.name && String(c?.[0] || '') === src.name && String(c?.[1] || '') === src.cur);
+  if (byName >= 0) return byName;
+  // الحساب الأصلي اختفى: نرجّع فقط لو فيه حساب واحد بنفس العملة.
+  // الرجوع الصامت للفهرس القديم خطر — بعد الحذف يشير لحساب آخر (وربما عملة أخرى).
+  if (src.cur) {
+    const sameCur = cash.map((c, i) => (String(c?.[1] || '') === src.cur ? i : -1)).filter((i) => i >= 0);
+    if (sameCur.length === 1) return sameCur[0];
+  }
+  return -1;
+}
+
 /** تسجيل دفعة زكاة (Zakat أو ZakatStocks) مع خصم اختياري من أحد الأرصدة النقدية وتسجيل العملية. */
 export function payZakat(wlt, { amount, date, note = '', sourceIndex = -1, dest = 'Zakat' }) {
   if (!isDate(date)) throw new Error('أدخل التاريخ');
@@ -156,12 +178,14 @@ export function undoZakatPayment(wlt, txIndex) {
   }
   const a = r2(Number(row[5] || 0));
   const desc = String(row[2] || '');
-  const m = desc.match(/\[zksrc:(\d+):([\d.]+)\]/);
-  if (m) {
-    const si = Number(m[1]);
-    const nativeAmt = Number(m[2]);
-    if (next.cash?.[si] && Number.isFinite(nativeAmt) && nativeAmt > 0) {
-      next.cash[si][2] = r2(Number(next.cash[si][2] || 0) + nativeAmt);
+  const src = zakatSourceFrom(desc);
+  if (src) {
+    const si = cashIndexFor(next, src);
+    if (si < 0 || !next.cash?.[si]) {
+      throw new Error('الحساب الذي خُصمت منه الدفعة لم يبقَ في قائمة حسابات النقد — أعد إضافة الحساب بنفس الاسم والعملة ثم اضغط «تراجع»');
+    }
+    if (Number.isFinite(src.native) && src.native > 0) {
+      next.cash[si][2] = r2(Number(next.cash[si][2] || 0) + src.native);
     }
   }
   next.tx.splice(txIndex, 1);
@@ -198,10 +222,37 @@ export function updateTransaction(wlt, txIndex, { kind, date, note = '', grams, 
   const next = structuredClone(wlt);
   const oldType = prev[0];
   const oldAmt = r2(Number(prev[5] || 0));
-  next.tx[txIndex] = [k.type, date, text || k.label, 0, g, egp];
 
   const wasZk = oldType === 'Zakat' || oldType === 'ZakatStocks';
   const isZk = k.type === 'Zakat' || k.type === 'ZakatStocks';
+  const prevSrc = wasZk ? zakatSourceFrom(prev[2]) : null;
+  let descOut = text || k.label;
+  if (prevSrc) {
+    const si = cashIndexFor(next, prevSrc);
+    if (si >= 0 && next.cash?.[si]) {
+      const acc = next.cash[si];
+      if (isZk) {
+        // دفعة زكاة مخصومة: تعديل المبلغ يحرّك الخصم معه ويحدّث وسم المصدر
+        const cur = String(acc[1] || 'EGP');
+        const rate = fxRateFor(next, cur);
+        if (!(rate > 0)) throw new Error(`سعر صرف غير متاح للعملة: ${cur}`);
+        const newNative = r2(Math.abs(egp) / rate);
+        const delta = r2(newNative - prevSrc.native);
+        const avail = Number(acc[2] || 0);
+        if (delta > 0 && delta > avail + 0.005) {
+          throw new Error(`الرصيد غير كافٍ في "${acc[0]}": المتاح ${avail.toFixed(2)} ${cur} والمطلوب ${delta.toFixed(2)} ${cur}`);
+        }
+        acc[2] = r2(Math.max(0, avail - delta));
+        const destLabel = k.type === 'ZakatStocks' ? 'زكاة بورصة' : 'الزكاة';
+        const cleanNote = String(descOut).replace(/\s*من: .+? → إلى: [^\[]+/, '').replace(/\s*\[zksrc:[^\]]+\]/, '').replace(/[\s—–-]+$/, '').trim();
+        descOut = `${cleanNote ? `${cleanNote} — ` : ''}من: ${acc[0]} (${newNative.toFixed(2)} ${cur}) → إلى: ${destLabel} [zksrc:${si}:${newNative}]`;
+      } else {
+        // لم تبقَ دفعة زكاة: يُرجَع المبلغ المخصوم إلى الحساب
+        acc[2] = r2(Number(acc[2] || 0) + prevSrc.native);
+      }
+    }
+  }
+  next.tx[txIndex] = [k.type, date, descOut, 0, g, egp];
   if (wasZk || isZk) {
     next.zk = { ...next.zk };
     const delta = (isZk ? r2(egp) : 0) - (wasZk ? oldAmt : 0);

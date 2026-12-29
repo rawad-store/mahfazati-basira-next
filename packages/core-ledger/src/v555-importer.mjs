@@ -1,4 +1,5 @@
 import { isAllowedKey, EXCLUDED_SECRETS } from './constants.mjs';
+import { validateUnifiedData } from './structural-validation.mjs';
 
 export function fnv1aHex(str) {
   let h = 0x811c9dc5;
@@ -63,6 +64,16 @@ export function importV555UnifiedBackup(rawOrObject) {
     cleanData[k] = v;
   }
 
+  // البصمة تثبت عدم التعديل، والتحقق البنيوي يثبت أن البيانات قابلة للتشغيل.
+  const structure = validateUnifiedData(cleanData);
+  if (!structure.ok) {
+    const first = structure.errors[0];
+    const err = new Error(`STRUCTURE_INVALID:${first.code}:${first.path}`);
+    err.code = 'STRUCTURE_INVALID';
+    err.details = structure.errors;
+    throw err;
+  }
+
   return {
     schemaVersion: 3,
     sourceVersion: parsed.version || 'v555',
@@ -70,6 +81,7 @@ export function importV555UnifiedBackup(rawOrObject) {
     acceptedKeysCount: Object.keys(cleanData).length,
     strippedSecrets,
     skippedKeys,
+    warnings: structure.warnings,
     data: cleanData
   };
 }

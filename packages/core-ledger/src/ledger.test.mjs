@@ -32,8 +32,8 @@ test('zakat calculator matches v555 85g gold nisab rule exactly', () => {
 
 test('v555 importer verifies FNV-1a checksum, rejects missing checksum, strips secrets', () => {
   const data = {
-    wlt1: '{"cash":1000}',
-    basira_egx_state_v1: '{"capital":500}',
+    wlt1: '{"usd":50,"tx":[],"cash":[]}',
+    basira_egx_state_v1: '{"capital":{"cash":0},"holdings":[]}',
     mf_daily_ai_key_v1: 'SHOULD_BE_STRIPPED',
     unknown_key: 'IGNORED'
   };
@@ -51,6 +51,20 @@ test('v555 importer verifies FNV-1a checksum, rejects missing checksum, strips s
   assert.deepEqual(imported.strippedSecrets, ['mf_daily_ai_key_v1']);
   assert.deepEqual(imported.skippedKeys, ['unknown_key']);
   assert.equal(imported.data.mf_daily_ai_key_v1, undefined);
+
+  // البصمة الصحيحة لا تكفي: الشكل القديم غير الصالح (cash رقم، capital رقم) صار يُرفض بنيويًا.
+  const malformedData = {
+    wlt1: '{"cash":1000}',
+    basira_egx_state_v1: '{"capital":500}'
+  };
+  const malformed = {
+    app: 'mahfazati_basira_daily_unified',
+    schemaVersion: 2,
+    version: 'v555',
+    checksum: fnv1aHex(canonicalJson(malformedData)),
+    data: malformedData
+  };
+  assert.throws(() => importV555UnifiedBackup(malformed), /STRUCTURE_INVALID/);
 
   const missingChecksum = { ...validBackup };
   delete missingChecksum.checksum;
