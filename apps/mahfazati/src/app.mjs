@@ -7,10 +7,16 @@ import {
   isBiometricEnabled,
   enableBiometric,
   unlockWithBiometric,
-  disableBiometric
+  disableBiometric,
+  LockoutGuard,
+  formatWait,
+  createTabSync
 } from '../../../packages/crypto-vault/src/index.mjs';
 import {
+  importAnyBackup,
   importV555UnifiedBackup,
+  decryptLegacyBackup,
+  isLegacyEncrypted,
   zakatFromWallet,
   refreshZakatBase,
   mirrorToBasira,
@@ -46,6 +52,43 @@ renderBottomNav('mahfazati');
 
 const store = new IndexedDBVaultStore();
 const vault = new CryptoVault(store);
+const lockout = new LockoutGuard(store);
+
+// مزامنة بين التبويبات: الرسالة تقول «تغيّر شيء» فقط، والتبويب الآخر يعيد القراءة.
+const tabSync = createTabSync({
+  onEvent: async (event) => {
+    if (event.type === 'vault-saved') await refreshFromAnotherTab();
+    else if (event.type === 'vault-locked') lockFromAnotherTab();
+  }
+});
+const rawStoreSet = store.set.bind(store);
+store.set = async (key, value) => {
+  const result = await rawStoreSet(key, value);
+  if (key === 'mb_vault_envelope_v3') tabSync.send('vault-saved');
+  return result;
+};
+window.addEventListener('pagehide', () => tabSync.close(), { once: true });
+
+let syncingFromTab = false;
+async function refreshFromAnotherTab() {
+  if (!vault.isUnlocked || !state.sessionPass || syncingFromTab) return;
+  syncingFromTab = true;
+  try {
+    const { data } = await vault.unlock(state.sessionPass);
+    state.payload = { data };
+    renderDashboard({ data });
+    setStatus('تم تحديث البيانات من تبويب آخر.', 'ok');
+  } catch {
+    // كلمة المرور تغيّرت في التبويب الآخر: نترك المستخدم يفتح من جديد
+  } finally {
+    syncingFromTab = false;
+  }
+}
+
+function lockFromAnotherTab() {
+  if (!vault.isUnlocked) return;
+  lockBtn.click();
+}
 
 let state = { payload: null, previous: null, sessionPass: null };
 
@@ -513,8 +556,64 @@ function renderDashboard(vaultPayload) {
   renderSecurityPanel();
 }
 
+
+const IMPORT_ERRORS = {
+  NEEDS_PASSPHRASE: 'هذا ملف مشفّر — أدخل كلمة المرور في خانة كلمة المرور ثم أعد الاستيراد.',
+  DECRYPT_FAILED: 'كلمة المرور غير صحيحة أو الملف تالف.',
+  PASSPHRASE_REQUIRED: 'أدخل كلمة المرور لفك النسخة المشفّرة.',
+  BAD_ITERATIONS: 'إعدادات التشفير داخل الملف غير صالحة.',
+  DECRYPTED_NOT_JSON: 'محتوى الملف بعد الفك ليس JSON صالحًا.',
+  NOT_LEGACY_ENVELOPE: 'الملف ليس نسخة مشفّرة معروفة.',
+  UNKNOWN_FORMAT: 'شكل الملف غير معروف. المدعوم: النسخة الموحّدة، نسخة محفظتي، نسخة بصيرة، أو النسخة المشفّرة.',
+  NOT_JSON: 'الملف ليس JSON صالحًا.',
+  EMPTY_FILE: 'الملف فارغ.',
+  PAYLOAD_TOO_LARGE: 'حجم الملف أكبر من الحد المسموح (10 ميجابايت).',
+  CHECKSUM_MISMATCH: 'بصمة الملف لا تطابق محتواه — الملف تالف أو مُعدَّل.',
+  BAD_CHECKSUM: 'بصمة الملف غير صالحة.',
+  BAD_WLT1: 'بيانات محفظتي داخل الملف ليست JSON صالحًا.',
+  MISSING_WLT1: 'الملف لا يحتوي بيانات محفظة.',
+  BAD_BASIRA: 'بيانات بصيرة داخل الملف ليست JSON صالحًا.',
+  NOTHING_TO_IMPORT: 'الملف لا يحتوي أي بيانات معروفة.',
+  STRUCTURE_INVALID: 'الملف سليم البصمة لكن بنيته غير صالحة.',
+  BAD_CASH: 'حسابات النقد داخل الملف غير صالحة (لازم تكون قائمة حسابات).',
+  BAD_CASH_ACCOUNT: 'أحد حسابات النقد ناقص أو شكله غير صالح.',
+  BAD_CASH_CURRENCY: 'عملة أحد حسابات النقد غير صالحة.',
+  BAD_TX: 'قائمة العمليات داخل الملف غير صالحة.',
+  BAD_TX_ROW: 'إحدى الحركات ناقصة الحقول.',
+  BAD_TX_TYPE: 'إحدى الحركات بنوع غير معروف.',
+  BAD_TX_DATE: 'إحدى الحركات بتاريخ غير صالح.',
+  BAD_ZK: 'بيانات الزكاة داخل الملف غير صالحة.',
+  BAD_PROPERTY: 'بيانات العقارات داخل الملف غير صالحة.',
+  BAD_BASIRA_CAPITAL: 'بيانات رأس المال في بصيرة غير صالحة.'
+};
+
+function importErrorMessage(res) {
+  const code = res?.code || '';
+  const base = IMPORT_ERRORS[code] || `تعذّر الاستيراد (${code || 'خطأ غير معروف'}).`;
+  const first = res?.errors?.[0];
+  const specific = code && IMPORT_ERRORS[code] && !/^(STRUCTURE_INVALID|تعذّر)/.test(base);
+  if (specific) return first && first.path ? `${base} (${first.path})` : base;
+  return first && first.path ? `${base} (${first.code} عند ${first.path})` : base;
+}
+
 async function performUnlock(pass) {
-  const { data: payload, recoveryKey } = await vault.unlockAndUpgrade(pass);
+  const gate = await lockout.status();
+  if (gate.blocked) {
+    throw new Error(`محاولات كثيرة خاطئة — أعد المحاولة بعد ${formatWait(gate.waitMs)}`);
+  }
+  let result;
+  try {
+    result = await vault.unlockAndUpgrade(pass);
+  } catch (err) {
+    const after = await lockout.registerFailure();
+    if (after.blocked) {
+      throw new Error(`كلمة المرور غير صحيحة — أعد المحاولة بعد ${formatWait(after.waitMs)}`);
+    }
+    // رسالة مفهومة بدل رمز داخلي
+    throw new Error(`كلمة المرور غير صحيحة${after.failures ? ` (محاولة ${after.failures})` : ''}`);
+  }
+  await lockout.registerSuccess();
+  const { data: payload, recoveryKey } = result;
   state.sessionPass = pass;
   showRecoveryKey(recoveryKey);
   autoLock.start();
@@ -546,6 +645,7 @@ lockBtn.addEventListener('click', async () => {
   state = { payload: null, previous: null, sessionPass: null };
   clearNode(document.getElementById('entryPanel'));
   await vault.lock();
+  tabSync.send('vault-locked');
   document.querySelectorAll('.mb-sim-panel').forEach((n) => n.remove());
   ['heroSection', 'chartsSection', 'kpiGrid', 'reconPanel', 'qualityPanel', 'securityPanel'].forEach((id) => clearNode(document.getElementById(id)));
   document.getElementById('dashboard').classList.add('hidden');
@@ -580,15 +680,30 @@ document.getElementById('importBtn').addEventListener('click', async () => {
       setStatus('تمت استعادة النسخة المشفّرة.', 'ok');
       return;
     }
-    const imported = importV555UnifiedBackup(raw);
+    let source = raw;
+    if (isLegacyEncrypted(safeJson(raw))) {
+      // نسخة v296 المشفّرة: تُفك بكلمة السر ثم تمرّ بنفس التحقق البنيوي.
+      source = await decryptLegacyBackup(safeJson(raw), pass);
+    }
+    const parsed = importAnyBackup(source);
+    if (!parsed.ok) throw new Error(importErrorMessage(parsed));
+    const imported = {
+      schemaVersion: 3,
+      sourceVersion: parsed.sourceVersion || 'v565',
+      importedAt: new Date().toISOString(),
+      acceptedKeysCount: Object.keys(parsed.data).length,
+      data: parsed.data
+    };
     const rk = await vault.create(imported, pass);
     state.sessionPass = pass;
     autoLock.start();
     renderDashboard(imported);
     showRecoveryKey(rk);
-    setStatus(`تم التحقق والتشفير والحفظ بنجاح (${imported.acceptedKeysCount} مفتاحاً).`, 'ok');
+    const s2 = parsed.summary || {};
+    const warn = parsed.warnings?.length ? ` · ${parsed.warnings.length} تحذير` : '';
+    setStatus(`تم الاستيراد (${imported.sourceVersion}): ${s2.transactions || 0} حركة، ${s2.cashAccounts || 0} حساب نقدي، ${s2.properties || 0} عقار، ${s2.holdings || 0} سهم${warn}.`, 'ok');
   } catch (err) {
-    setStatus(`فشل الاستيراد: ${err.message}`, 'bad');
+    setStatus(`فشل الاستيراد: ${IMPORT_ERRORS[err.message] || err.message}`, 'bad');
   }
 });
 
