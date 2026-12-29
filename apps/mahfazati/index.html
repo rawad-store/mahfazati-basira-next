@@ -2,60 +2,74 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://scanner.tradingview.com https://yahoo-proxy.tarek500500.workers.dev https://cdn.jsdelivr.net https://open.er-api.com https://api.gold-api.com https://www.imf.org https://api.worldbank.org https://query1.finance.yahoo.com; base-uri 'none'; form-action 'none';">
-  <title>محفظتي — الجيل الجديد (خزنة مشفّرة)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://scanner.tradingview.com https://*.workers.dev https://cdn.jsdelivr.net https://open.er-api.com https://api.gold-api.com https://www.imf.org https://api.worldbank.org https://query1.finance.yahoo.com; base-uri 'none'; form-action 'none';">
+  <title>محفظتي — الثروة والذهب والزكاة</title>
   <link rel="manifest" href="../../manifest.webmanifest">
   <meta name="theme-color" content="#0f766e">
   <link rel="apple-touch-icon" href="../../icon-192.png">
-  <link rel="stylesheet" href="./src/styles.css">
+  <link rel="stylesheet" href="../../packages/ui-kit/src/design-system.css">
 </head>
 <body>
   <main class="shell">
-    <header class="hdr">
-      <h1>محفظتي — الخزنة الآمنة</h1>
-      <p class="sub">تشفير محلي <code>AES-256-GCM</code> مع استيراد مباشر من نسخ <code>v555</code> الموحّدة وفحص جودة تلقائي</p>
-          <nav class="nav">
-        <a href="../hub/index.html">البوابة</a>
-        <a href="../basira/index.html">بصيرة</a>
-        <a href="../daily/index.html">اليومي</a>
-      </nav>
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark" id="brandIcon"></div>
+        <div class="topbar-title-wrap">
+          <h1 class="topbar-title">محفظتي</h1>
+          <p class="topbar-sub">الثروة، الذهب، الزكاة والمطابقة</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="themeBtn" type="button" class="icon-btn" aria-label="تبديل المظهر"></button>
+        <button id="lockBtn" type="button" class="icon-btn hidden" aria-label="قفل الخزنة" title="قفل الخزنة"></button>
+      </div>
     </header>
 
-    <section class="panel" aria-label="فتح أو إنشاء الخزنة">
-      <h2>1. الخزنة المشفّرة (CryptoVault)</h2>
+    <section id="vaultCard" class="vault-card" aria-label="فتح أو إنشاء الخزنة">
+      <div class="vault-header">
+        <div class="vault-icon" id="vaultIcon"></div>
+        <div>
+          <h2 class="vault-title">الخزنة المشفّرة</h2>
+          <p class="vault-desc">بياناتك مشفّرة محلياً على جهازك ولا تُرسل لأي خادم</p>
+        </div>
+      </div>
+
+      <button id="bioUnlockBtn" type="button" class="bio-cta hidden">فتح بالبصمة</button>
+
       <div class="row-form">
         <input id="passInput" type="password" placeholder="كلمة المرور (8 أحرف على الأقل)" autocomplete="off">
         <button id="unlockBtn" type="button" class="btn">فتح الخزنة</button>
-        <button id="lockBtn" type="button" class="btn btn-sec">قفل</button>
       </div>
-      <div class="row-form mt">
-        <label for="backupFile" class="lbl">استيراد نسخة موحّدة (<code>mahfazati_basira_daily_unified</code>):</label>
-        <input id="backupFile" type="file" accept="application/json,.json">
-        <button id="importBtn" type="button" class="btn">تحقق وتشفير وحفظ</button>
-      </div>
+
       <div id="recoveryBox" role="alert"></div>
-      <div class="row-form mt">
-        <label for="recoveryInput" class="lbl">نسيت كلمة المرور؟ أدخل مفتاح الاسترداد، واكتب كلمة المرور الجديدة في الحقل الأعلى:</label>
-        <input id="recoveryInput" type="text" autocomplete="off" dir="ltr">
-        <button id="recoverBtn" type="button" class="btn btn-sec">استرداد</button>
-      </div>
       <p id="statusMsg" class="status" role="status"></p>
+
+      <details class="vault-details">
+        <summary>استيراد نسخة احتياطية أو استرداد كلمة المرور</summary>
+        <div class="row-form mt">
+          <label for="backupFile" class="lbl">ملف النسخة الموحّدة (JSON):</label>
+          <input id="backupFile" type="file" accept="application/json,.json">
+          <button id="importBtn" type="button" class="btn">تحقق وتشفير وحفظ</button>
+        </div>
+        <div class="row-form mt">
+          <label for="recoveryInput" class="lbl">نسيت كلمة المرور؟ أدخل مفتاح الاسترداد، واكتب كلمة المرور الجديدة بالأعلى:</label>
+          <input id="recoveryInput" type="text" autocomplete="off" dir="ltr">
+          <button id="recoverBtn" type="button" class="btn btn-sec">استرداد</button>
+        </div>
+      </details>
     </section>
 
     <section id="dashboard" class="hidden" aria-label="لوحة المؤشرات">
+      <section id="heroSection"></section>
+      <p id="backupBanner" class="status" role="status"></p>
+      <p id="dashStatusMsg" class="status" role="status"></p>
+      <section id="chartsSection" class="charts-grid charts-grid-2"></section>
       <section id="kpiGrid" class="kpis"></section>
-      <section class="panel">
-        <div class="row-form">
-          <button id="undoBtn" type="button" class="btn btn-sec">تراجع عن آخر حفظ</button>
-          <button id="refreshMarketBtn" type="button" class="btn btn-sec">تحديث الدولار والذهب</button>
-          <button id="exportBtn" type="button" class="btn">تنزيل نسخة مشفّرة</button>
-        </div>
-        <p id="backupBanner" class="status" role="status"></p>
-      </section>
       <section id="entryPanel" class="panel"></section>
       <section id="reconPanel" class="panel"></section>
       <section id="qualityPanel" class="panel"></section>
+      <section id="securityPanel" class="panel"></section>
     </section>
   </main>
   <script type="module" src="./src/app.mjs"></script>

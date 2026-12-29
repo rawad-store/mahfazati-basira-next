@@ -16,7 +16,7 @@ function mockJson(payload, ok = true) {
 }
 
 test('validates proxy URLs, FX/gold bounds, gram24 formula, and Yahoo symbols', () => {
-  assert.equal(cleanProxyBase('https://yahoo-proxy.tarek500500.workers.dev/'), 'https://yahoo-proxy.tarek500500.workers.dev');
+  assert.equal(cleanProxyBase('https://proxy.example.workers.dev/'), 'https://proxy.example.workers.dev');
   assert.equal(cleanProxyBase('http://insecure.example.com'), '');
   assert.equal(isValidUsdEgp(50.25), true);
   assert.equal(isValidUsdEgp(250), false);
@@ -80,8 +80,11 @@ test('fetchEgyptInflation prefers IMF and falls back to World Bank CPI', async (
 });
 
 test('fetchStockQuote parses Yahoo chart metadata via proxy', async () => {
+  let seenAuth = null;
   const quote = await fetchStockQuote('AMOC', {
-    fetchImpl: async () => mockJson({
+    proxyBase: 'https://proxy.example.workers.dev',
+    proxyToken: 'tok123',
+    fetchImpl: async (_url, opts) => { seenAuth = opts?.headers?.Authorization || null; return mockJson({
       chart: {
         result: [{
           meta: {
@@ -92,11 +95,12 @@ test('fetchStockQuote parses Yahoo chart metadata via proxy', async () => {
           },
         }],
       },
-    }),
+    }); },
   });
   assert.equal(quote.symbol, 'AMOC');
   assert.equal(quote.yahooSymbol, 'AMOC.CA');
   assert.equal(quote.price, 8.75);
   assert.equal(quote.prevClose, 8.5);
   assert.equal(quote.source, 'Yahoo (الوسيط)');
+  assert.equal(seenAuth, 'Bearer tok123');
 });

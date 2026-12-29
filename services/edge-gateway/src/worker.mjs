@@ -82,7 +82,8 @@ export async function fetchLiveQuote(symbol, env = {}, fetchImpl = globalThis.fe
     const res = await fetchImpl(target, {
       method: 'GET',
       headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 MahfazatiBasiraGateway/1.4' },
-      signal: controller.signal
+      signal: controller.signal,
+      cf: { cacheTtl: 60, cacheEverything: true }
     });
     if (!res.ok) {
       throw new Error(`UPSTREAM_HTTP_${res.status}`);
@@ -169,10 +170,18 @@ export default {
     }
 
     if (url.pathname === '/api/health' && request.method === 'GET') {
-      return jsonResponse({ ok: true, version: '2.7.1', service: 'mahfazati-basira-edge-gateway' }, 200, cors);
+      return jsonResponse({ ok: true, version: '2.9.1', service: 'mahfazati-basira-edge-gateway' }, 200, cors);
     }
 
     if (url.pathname === '/api/quotes' && request.method === 'GET') {
+      if (String(env?.REQUIRE_TOKEN_FOR_QUOTES || '').toLowerCase() === 'true') {
+        if (!env.APP_TOKEN || env.APP_TOKEN.length < 32) {
+          return jsonResponse({ error: 'APP_TOKEN_NOT_CONFIGURED' }, 503, cors);
+        }
+        if (!(await sameSecret(request.headers.get('Authorization') || '', `Bearer ${env.APP_TOKEN}`))) {
+          return jsonResponse({ error: 'UNAUTHORIZED' }, 401, cors);
+        }
+      }
       const symbol = (url.searchParams.get('symbol') || '').toUpperCase().trim();
       if (!SYMBOL_RE.test(symbol)) {
         return jsonResponse({ error: 'INVALID_SYMBOL' }, 400, cors);

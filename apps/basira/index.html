@@ -2,41 +2,56 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://yahoo-proxy.tarek500500.workers.dev https://query1.finance.yahoo.com; base-uri 'none'; form-action 'none';">
-  <title>بصيرة — محفظة البورصة (الجيل الجديد)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.workers.dev https://query1.finance.yahoo.com; base-uri 'none'; form-action 'none';">
+  <title>بصيرة — محفظة البورصة</title>
   <link rel="manifest" href="../../manifest.webmanifest">
   <meta name="theme-color" content="#0f766e">
   <link rel="apple-touch-icon" href="../../icon-192.png">
-  <link rel="stylesheet" href="./src/styles.css">
+  <link rel="stylesheet" href="../../packages/ui-kit/src/design-system.css">
 </head>
 <body>
   <main class="shell">
-    <header class="hdr">
-      <h1>بصيرة — تحليل محفظة البورصة</h1>
-      <p class="sub">قراءة مباشرة من خزنة <code>CryptoVault</code> المشفّرة دون تخزين نصي مكشوف</p>
-      <nav class="nav">
-        <a href="../hub/index.html">البوابة</a>
-        <a href="../mahfazati/index.html">محفظتي</a>
-        <a href="../daily/index.html">اليومي</a>
-      </nav>
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark" id="brandIcon"></div>
+        <div class="topbar-title-wrap">
+          <h1 class="topbar-title">بصيرة</h1>
+          <p class="topbar-sub">تحليل محفظة البورصة وتدفقات السوق</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="themeBtn" type="button" class="icon-btn" aria-label="تبديل المظهر"></button>
+        <button id="lockBtn" type="button" class="icon-btn hidden" aria-label="قفل الخزنة" title="قفل الخزنة"></button>
+      </div>
     </header>
 
-    <section class="panel" aria-label="فتح الخزنة">
+    <section id="vaultCard" class="vault-card" aria-label="فتح الخزنة">
+      <div class="vault-header">
+        <div class="vault-icon" id="vaultIcon"></div>
+        <div>
+          <h2 class="vault-title">فتح بصيرة</h2>
+          <p class="vault-desc">قراءة مباشرة من خزنة محفظتي المشفّرة</p>
+        </div>
+      </div>
+
+      <button id="bioUnlockBtn" type="button" class="bio-cta hidden">فتح بالبصمة</button>
+
       <div class="row-form">
         <input id="passInput" type="password" placeholder="كلمة مرور الخزنة" autocomplete="off">
         <button id="unlockBtn" type="button" class="btn">فتح الخزنة</button>
-        <button id="lockBtn" type="button" class="btn btn-sec">قفل</button>
       </div>
       <p id="statusMsg" class="status" role="status"></p>
     </section>
 
     <section id="dashboard" class="hidden" aria-label="بيانات بصيرة">
-      <section id="kpiGrid" class="kpis"></section>
-      <section class="panel"><div class="row-form"><button id="refreshStocksBtn" type="button" class="btn btn-sec">تحديث أسعار الأسهم</button><button id="undoBtn" type="button" class="btn">تراجع عن آخر حفظ</button></div></section>
-      <section id="entryPanel" class="panel"></section>
+      <section id="heroSection"></section>
+      <p id="dashStatusMsg" class="status" role="status"></p>
+      <section id="kpiGrid" class="kpis kpis-3"></section>
+      <section id="chartsSection" class="charts-grid"></section>
       <section id="holdingsPanel" class="panel"></section>
       <section id="flowsPanel" class="panel"></section>
+      <section id="entryPanel" class="panel"></section>
     </section>
   </main>
   <script type="module" src="./src/app.mjs"></script>

@@ -20,7 +20,7 @@ test('rejects disallowed Origin with 403 and allows configured Origin', async ()
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://rawad-store.github.io');
   const body = await ok.json();
-  assert.equal(body.version, '2.7.1');
+  assert.equal(body.version, '2.9.1');
 });
 
 test('validates symbol and normalizes live quote response on /api/quotes', async () => {
@@ -136,4 +136,26 @@ test('CORS preflight allows Authorization header for allowed Origin', async () =
   );
   assert.equal(res.status, 204);
   assert.match(res.headers.get('Access-Control-Allow-Headers') || '', /Authorization/);
+});
+
+test('/api/quotes enforces APP_TOKEN when REQUIRE_TOKEN_FOR_QUOTES is true', async () => {
+  const token = 'a'.repeat(40);
+  const env = { ALLOWED_ORIGINS: 'https://rawad-store.github.io', APP_TOKEN: token, REQUIRE_TOKEN_FOR_QUOTES: 'true' };
+  const fakeFetch = async () => new Response(JSON.stringify({
+    chart: { result: [{ meta: { regularMarketPrice: 12.5, previousClose: 12, currency: 'EGP' } }] }
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+  const unauth = await worker.fetch(
+    new Request('https://gw.example.workers.dev/api/quotes?symbol=AMOC.CA', { headers: { Origin: 'https://rawad-store.github.io' } }),
+    env, undefined, fakeFetch
+  );
+  assert.equal(unauth.status, 401);
+
+  const auth = await worker.fetch(
+    new Request('https://gw.example.workers.dev/api/quotes?symbol=AMOC.CA', {
+      headers: { Origin: 'https://rawad-store.github.io', Authorization: `Bearer ${token}` }
+    }),
+    env, undefined, fakeFetch
+  );
+  assert.equal(auth.status, 200);
 });

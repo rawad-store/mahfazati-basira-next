@@ -1,4 +1,4 @@
-export const DEFAULT_PROXY_BASE = 'https://yahoo-proxy.tarek500500.workers.dev';
+export const DEFAULT_PROXY_BASE = '';
 export const TROY_OUNCE_GRAMS = 31.1034768;
 
 const GOLD_TICKERS = ['TVC:GOLD', 'OANDA:XAUUSD', 'FX_IDC:XAUUSD'];
@@ -56,6 +56,7 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 8000, fetchIm
 export async function fetchFxAndGold(opts = {}) {
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
   const proxyBase = cleanProxyBase(opts.proxyBase) || DEFAULT_PROXY_BASE;
+  const proxyHeaders = opts.proxyToken ? { Authorization: `Bearer ${String(opts.proxyToken).trim()}` } : {};
   const refUsd = Number(opts.refUsd || 0);
   const refOz = Number(opts.refOz || 0);
 
@@ -93,7 +94,7 @@ export async function fetchFxAndGold(opts = {}) {
   // 2) Secondary: TradingView via proxy
   if ((usdEgp === null || goldOz === null) && proxyBase) {
     if (usdEgp === null) {
-      const d = await fetchJsonWithTimeout(`${proxyBase}/tv?s=${encodeURIComponent('FX_IDC:USDEGP')}`, {}, 8000, fetchImpl);
+      const d = await fetchJsonWithTimeout(`${proxyBase}/tv?s=${encodeURIComponent('FX_IDC:USDEGP')}`, { headers: proxyHeaders }, 8000, fetchImpl);
       const val = Number(d?.data?.[0]?.d?.[0]);
       if (isValidUsdEgp(val, refUsd)) {
         usdEgp = Number(val.toFixed(2));
@@ -102,7 +103,7 @@ export async function fetchFxAndGold(opts = {}) {
     }
     if (goldOz === null) {
       for (const tk of GOLD_TICKERS) {
-        const d = await fetchJsonWithTimeout(`${proxyBase}/tv?s=${encodeURIComponent(tk)}`, {}, 8000, fetchImpl);
+        const d = await fetchJsonWithTimeout(`${proxyBase}/tv?s=${encodeURIComponent(tk)}`, { headers: proxyHeaders }, 8000, fetchImpl);
         const val = Number(d?.data?.[0]?.d?.[0]);
         if (isValidGoldOz(val, refOz)) {
           goldOz = Number(val.toFixed(2));
@@ -162,7 +163,7 @@ export async function fetchEgyptInflation(opts = {}) {
   const imfUrl = 'https://www.imf.org/external/datamapper/api/v1/PCPIPCH/EGY';
   let imf = await fetchJsonWithTimeout(imfUrl, {}, 7000, fetchImpl);
   if (!imf && proxyBase) {
-    imf = await fetchJsonWithTimeout(`${proxyBase}/?url=${encodeURIComponent(imfUrl)}`, {}, 8000, fetchImpl);
+    imf = await fetchJsonWithTimeout(`${proxyBase}/?url=${encodeURIComponent(imfUrl)}`, { headers: opts.proxyToken ? { Authorization: `Bearer ${String(opts.proxyToken).trim()}` } : {} }, 8000, fetchImpl);
   }
   const map = imf?.values?.PCPIPCH?.EGY;
   if (map && typeof map === 'object') {
@@ -202,6 +203,7 @@ export async function fetchEgyptInflation(opts = {}) {
 export async function fetchStockQuote(symbol, opts = {}) {
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
   const proxyBase = cleanProxyBase(opts.proxyBase) || DEFAULT_PROXY_BASE;
+  const proxyHeaders = opts.proxyToken ? { Authorization: `Bearer ${String(opts.proxyToken).trim()}` } : {};
   const yahooSym = toYahooSymbol(symbol);
   const rawUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=5d&interval=1d&includePrePost=false`;
 
@@ -210,7 +212,8 @@ export async function fetchStockQuote(symbol, opts = {}) {
     : [rawUrl];
 
   for (const url of candidates) {
-    const json = await fetchJsonWithTimeout(url, {}, opts.timeoutMs || 8000, fetchImpl);
+    const isProxy = Boolean(proxyBase && url.startsWith(proxyBase));
+    const json = await fetchJsonWithTimeout(url, isProxy ? { headers: proxyHeaders } : {}, opts.timeoutMs || 8000, fetchImpl);
     const meta = json?.chart?.result?.[0]?.meta;
     const price = Number(meta?.regularMarketPrice);
     if (Number.isFinite(price) && price > 0) {
@@ -222,7 +225,7 @@ export async function fetchStockQuote(symbol, opts = {}) {
         prevClose: Number.isFinite(prevClose) && prevClose > 0 ? Number(prevClose.toFixed(2)) : null,
         currency: String(meta?.currency || 'EGP'),
         marketTime: Number(meta?.regularMarketTime || 0) * 1000 || null,
-        source: url.startsWith(proxyBase) ? 'Yahoo (الوسيط)' : 'Yahoo',
+        source: isProxy ? 'Yahoo (الوسيط)' : 'Yahoo',
         fetchedAt: Date.now(),
       };
     }

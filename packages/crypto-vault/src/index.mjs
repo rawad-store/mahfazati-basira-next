@@ -1,5 +1,6 @@
 import { decryptEnvelope, safeJsonParse, createSession, openSession, recoverSession, resealData } from './crypto.mjs';
 export { createAutoLock } from './auto-lock.mjs';
+export { isBiometricAvailable, isBiometricEnabled, enableBiometric, unlockWithBiometric, disableBiometric, BIO_CRED_KEY } from './biometrics.mjs';
 
 export { IndexedDBVaultStore } from './idb-store.mjs';
 export {
