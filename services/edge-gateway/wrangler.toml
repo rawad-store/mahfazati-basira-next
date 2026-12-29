@@ -4,5 +4,6 @@ compatibility_date = "2026-12-01"
 
 [vars]
 ALLOWED_ORIGINS = "https://rawad-store.github.io,http://localhost:5173"
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+# wrangler secret put APP_TOKEN   (32+ random characters)
 # Store GEMINI_API_KEY via: wrangler secret put GEMINI_API_KEY

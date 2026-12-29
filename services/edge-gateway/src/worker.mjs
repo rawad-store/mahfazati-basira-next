@@ -2,6 +2,7 @@ const HTML_TAG_RE = /<\s*\/?\s*[a-z][^>]*>/i;
 const ALLOWED_SEVERITIES = new Set(['info', 'watch', 'action']);
 const SYMBOL_RE = /^[A-Z0-9._\-]{1,16}$/;
 const UTF8_ENCODER = new TextEncoder();
+const webCrypto = globalThis.crypto?.subtle ? globalThis.crypto : (await import('node:crypto')).webcrypto;
 
 const rateBuckets = new Map();
 
@@ -17,7 +18,7 @@ export function buildCorsHeaders(origin, allowedOrigins) {
     return {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       'Vary': 'Origin'
     };
   }
@@ -111,6 +112,21 @@ export function sanitizeInsightResponse(obj) {
   return { summary, actions, confidence: Math.round(confidence * 100) / 100 };
 }
 
+async function sameSecret(a, b) {
+  const [x, y] = await Promise.all([a, b].map(async (v) =>
+    new Uint8Array(await webCrypto.subtle.digest('SHA-256', UTF8_ENCODER.encode(v)))));
+  return x.reduce((diff, byte, i) => diff | (byte ^ y[i]), 0) === 0;
+}
+
+export function filterSnapshot(input) {
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  return {
+    allocationPct: { cash: num(input?.allocationPct?.cash), stocks: num(input?.allocationPct?.stocks) },
+    zakatCoveragePct: num(input?.zakatCoveragePct),
+    healthScore: num(input?.healthScore)
+  };
+}
+
 function assertPlainText(val, field, maxLen) {
   if (typeof val !== 'string' || !val.trim()) throw new Error(`EMPTY:${field}`);
   if (HTML_TAG_RE.test(val)) throw new Error(`HTML_FORBIDDEN:${field}`);
@@ -153,7 +169,7 @@ export default {
     }
 
     if (url.pathname === '/api/health' && request.method === 'GET') {
-      return jsonResponse({ ok: true, version: '1.4.0', service: 'mahfazati-basira-edge-gateway' }, 200, cors);
+      return jsonResponse({ ok: true, version: '2.7.0', service: 'mahfazati-basira-edge-gateway' }, 200, cors);
     }
 
     if (url.pathname === '/api/quotes' && request.method === 'GET') {
@@ -173,6 +189,13 @@ export default {
       if (!env.GEMINI_API_KEY) {
         return jsonResponse({ error: 'GEMINI_KEY_NOT_CONFIGURED' }, 503, cors);
       }
+      // رأس Origin يمكن تزويره خارج المتصفح، فلا بد من رمز دخول. بدونه نرفض.
+      if (!env.APP_TOKEN || env.APP_TOKEN.length < 32) {
+        return jsonResponse({ error: 'APP_TOKEN_NOT_CONFIGURED' }, 503, cors);
+      }
+      if (!(await sameSecret(request.headers.get('Authorization') || '', `Bearer ${env.APP_TOKEN}`))) {
+        return jsonResponse({ error: 'UNAUTHORIZED' }, 401, cors);
+      }
       let rawBody;
       try {
         rawBody = await request.text();
@@ -189,7 +212,10 @@ export default {
         return jsonResponse({ error: 'INVALID_JSON' }, 400, cors);
       }
 
-      const model = encodeURIComponent(env.GEMINI_MODEL || 'gemini-2.5-flash');
+      // لا يصل إلى النموذج إلا نسب رقمية محددة، مهما أرسل العميل.
+      snapshot = filterSnapshot(snapshot);
+
+      const model = encodeURIComponent(env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const prompt = [
         'أنت محلل مالي حذر وموضوعي. لا تحسب أرقامًا جديدة؛ حلل النسب المرسلة فقط.',

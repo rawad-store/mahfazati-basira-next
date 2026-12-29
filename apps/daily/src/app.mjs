@@ -1,5 +1,5 @@
 // Zero innerHTML, zero inline handlers — pure DOM API rendering (strict CSP compatible)
-import { CryptoVault, IndexedDBVaultStore } from '../../../packages/crypto-vault/src/index.mjs';
+import { CryptoVault, IndexedDBVaultStore, createAutoLock } from '../../../packages/crypto-vault/src/index.mjs';
 import {
   computeAlphaWindow,
   normalizeLegacyAiInsight,
@@ -54,7 +54,7 @@ function renderDashboard(vaultPayload) {
   [
     ['إجمالي الثروة (آخر رفيق)', fmt(lastComp.mfTotal || basira.gold?.totalWealth || 0, 0)],
     ['قيمة البورصة (آخر رفيق)', fmt(lastComp.bsMv || 0, 0)],
-    ['أداء نافذة البورصة', alpha ? `${fmt(alpha.simpleReturnPct, 2)}%` : '—'],
+    ['تغيّر قيمة البورصة (يشمل الإيداع والسحب)', alpha ? `${fmt(alpha.simpleReturnPct, 2)}%` : '—'],
     ['النقدية المتاحة', fmt(lastComp.mfCash || basira.gold?.extCash || 0, 0)]
   ].forEach(([label, value]) => {
     const box = el('div', 'kpi');
@@ -115,6 +115,7 @@ document.getElementById('unlockBtn').addEventListener('click', async () => {
   const pass = document.getElementById('passInput').value;
   try {
     const payload = await vault.unlock(pass);
+    autoLock.start();
     renderDashboard(payload);
     setStatus('تم فتح الخزنة وعرض بيانات المستشار اليومي بنجاح.', 'ok');
   } catch (err) {
@@ -123,8 +124,15 @@ document.getElementById('unlockBtn').addEventListener('click', async () => {
 });
 
 document.getElementById('lockBtn').addEventListener('click', async () => {
+  autoLock.stop();
   await vault.lock();
+  ['kpiGrid', 'aiPanel', 'syncPanel'].forEach((id) => clearNode(document.getElementById(id)));
   document.getElementById('dashboard').classList.add('hidden');
   document.getElementById('passInput').value = '';
   setStatus('تم قفل الخزنة ومسح البيانات من الذاكرة.');
 });
+
+// قفل تلقائي بعد 5 دقائق خمول.
+const autoLock = createAutoLock({ onLock: () => document.getElementById('lockBtn').click() });
+['pointerdown', 'keydown', 'scroll'].forEach((e) => window.addEventListener(e, () => autoLock.touch(), { passive: true }));
+document.addEventListener('visibilitychange', () => autoLock.check());

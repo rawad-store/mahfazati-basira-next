@@ -83,3 +83,9 @@ input[type="password"] {
 
 .nav { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .nav a { text-decoration: none; color: #0f766e; font-weight: 600; font-size: 0.88rem; padding: 4px 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
+
+.mono { font-family: monospace; direction: ltr; overflow-wrap: anywhere; user-select: all; }
+.field { display: grid; gap: 4px; margin: 8px 0; }
+.field[hidden] { display: none; }
+.field input, .field select { font: inherit; padding: 8px; width: 100%; box-sizing: border-box; }
+summary { cursor: pointer; padding: 10px 0; font-weight: 700; }

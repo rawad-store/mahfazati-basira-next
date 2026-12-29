@@ -13,6 +13,7 @@ npm run audit:security
    ```bash
    cd services/edge-gateway
    npx wrangler secret put GEMINI_API_KEY
+   npx wrangler secret put APP_TOKEN   # 32+ random characters
    npx wrangler deploy
    ```
 3. تحقق من الصحة عبر: `GET https://<your-worker-url>/api/health`.
@@ -28,3 +29,7 @@ npm run audit:security
 ## 4. التحسين المستمر
 - كل `push` أو `pull_request` يمر عبر `.github/workflows/ci-next.yml` الذي يرفض الدمج فورًا إذا فشل أي اختبار حسابي أو أمني أو ظهر أي `unsafe-inline` / `innerHTML` / مفتاح سري في الكود.
 - عند إضافة صفحات جديدة (`mahfazati`، `basira`، `daily`)، أضفها بنفس سياسة CSP الصارمة ونفس أسلوب البناء عبر `createElement` و`textContent`.
+
+## النشر (v2.2)
+
+`npm run build` ثم انشر مجلد `dist` وحده. ملف `_headers` يعمل على Cloudflare Pages، ولا يعمل على GitHub Pages.

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import worker, { sanitizeInsightResponse, checkRateLimit, normalizeYahooQuote } from './worker.mjs';
 
 const env = { ALLOWED_ORIGINS: 'https://rawad-store.github.io' };
+const aiEnv = { ...env, GEMINI_API_KEY: 'dummy-test-key', APP_TOKEN: 't'.repeat(32) };
+const auth = { Authorization: `Bearer ${'t'.repeat(32)}` };
 
 test('rejects disallowed Origin with 403 and allows configured Origin', async () => {
   const blocked = await worker.fetch(
@@ -18,7 +20,7 @@ test('rejects disallowed Origin with 403 and allows configured Origin', async ()
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://rawad-store.github.io');
   const body = await ok.json();
-  assert.equal(body.version, '1.4.0');
+  assert.equal(body.version, '2.7.0');
 });
 
 test('validates symbol and normalizes live quote response on /api/quotes', async () => {
@@ -101,9 +103,10 @@ test('rejects oversized AI payload (>64KB UTF-8 bytes) including multi-byte Arab
   const res = await worker.fetch(
     new Request('https://gw.example/api/ai/insight', {
       method: 'POST',
+      headers: auth,
       body: big
     }),
-    { ...env, GEMINI_API_KEY: 'dummy-test-key' }
+    aiEnv
   );
   assert.equal(res.status, 413);
 
@@ -111,9 +114,26 @@ test('rejects oversized AI payload (>64KB UTF-8 bytes) including multi-byte Arab
   const resAr = await worker.fetch(
     new Request('https://gw.example/api/ai/insight', {
       method: 'POST',
+      headers: auth,
       body: arabicBig
     }),
-    { ...env, GEMINI_API_KEY: 'dummy-test-key' }
+    aiEnv
   );
   assert.equal(resAr.status, 413);
+});
+
+test('AI route refuses callers without the token, and fails closed if unset', async () => {
+  const call = (e, headers) => worker.fetch(new Request('https://gw.example/api/ai/insight', { method: 'POST', body: '{}', headers }), e);
+  assert.equal((await call(aiEnv)).status, 401);
+  assert.equal((await call(aiEnv, { Authorization: 'Bearer wrong' })).status, 401);
+  assert.equal((await call({ ...aiEnv, APP_TOKEN: '' }, auth)).status, 503);
+});
+
+test('CORS preflight allows Authorization header for allowed Origin', async () => {
+  const res = await worker.fetch(
+    new Request('https://gw.example/api/ai/insight', { method: 'OPTIONS', headers: { Origin: 'https://rawad-store.github.io' } }),
+    env
+  );
+  assert.equal(res.status, 204);
+  assert.match(res.headers.get('Access-Control-Allow-Headers') || '', /Authorization/);
 });

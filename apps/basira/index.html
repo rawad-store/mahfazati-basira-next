@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://yahoo-proxy.tarek500500.workers.dev https://query1.finance.yahoo.com; base-uri 'none'; form-action 'none';">
   <title>بصيرة — محفظة البورصة (الجيل الجديد)</title>
-  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="apple-touch-icon" href="../../icon-192.png">
   <link rel="stylesheet" href="./src/styles.css">
 </head>
 <body>
@@ -31,10 +33,13 @@
 
     <section id="dashboard" class="hidden" aria-label="بيانات بصيرة">
       <section id="kpiGrid" class="kpis"></section>
+      <section class="panel"><div class="row-form"><button id="refreshStocksBtn" type="button" class="btn btn-sec">تحديث أسعار الأسهم</button><button id="undoBtn" type="button" class="btn">تراجع عن آخر حفظ</button></div></section>
+      <section id="entryPanel" class="panel"></section>
       <section id="holdingsPanel" class="panel"></section>
       <section id="flowsPanel" class="panel"></section>
     </section>
   </main>
   <script type="module" src="./src/app.mjs"></script>
+  <script type="module" src="../../register-sw.mjs"></script>
 </body>
 </html>

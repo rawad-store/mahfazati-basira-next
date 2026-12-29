@@ -110,6 +110,7 @@ export async function decryptEnvelope(envelope, passphrase) {
   if (envelope.format !== 'mb-encrypted-vault' || envelope.cipher !== 'AES-256-GCM') {
     throw new Error('UNSUPPORTED_ENVELOPE_FORMAT');
   }
+  if (envelope.schemaVersion === 4) return (await openSession(envelope, passphrase)).data;
   if (!envelope.salt || !envelope.iv || !envelope.ciphertext || !envelope.sha256) {
     throw new Error('ENVELOPE_MISSING_FIELDS');
   }
@@ -140,4 +141,83 @@ export async function decryptEnvelope(envelope, passphrase) {
     throw new Error('INTEGRITY_MISMATCH');
   }
   return safeJsonParse(plaintext);
+}
+
+// ===== v4: مفتاح بيانات عشوائي، تُغلّفه كلمة المرور ومفتاح الاسترداد =====
+const aadData = enc.encode('mb-vault-v4:data');
+const aadPass = enc.encode('mb-vault-v4:pass');
+const aadRecovery = enc.encode('mb-vault-v4:recovery');
+const random = (n) => webCrypto.getRandomValues(new Uint8Array(n));
+
+async function seal(key, bytes, aad) {
+  const iv = random(12);
+  const buf = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, key, bytes);
+  return { iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(buf)) };
+}
+
+async function open(key, iv, data, aad) {
+  const ivBytes = base64ToBytes(iv);
+  if (ivBytes.length !== 12) throw new Error('ENVELOPE_INVALID_IV');
+  try {
+    return new Uint8Array(await subtle.decrypt(
+      { name: 'AES-GCM', iv: ivBytes, additionalData: aad }, key, base64ToBytes(data)));
+  } catch {
+    throw new Error('DECRYPTION_FAILED');
+  }
+}
+
+const aesKey = (raw, usages) => subtle.importKey('raw', raw, 'AES-GCM', false, usages);
+
+async function wrapWithPassphrase(rawKey, passphrase, iterations) {
+  const iter = clampIterations(iterations);
+  const salt = random(16);
+  const kek = await deriveAesKey(passphrase, salt, iter);
+  const w = await seal(kek, rawKey, aadPass);
+  return { iter, salt: bytesToBase64(salt), wrapIv: w.iv, wrappedKey: w.data };
+}
+
+export async function resealData(envelope, key, data) {
+  const text = JSON.stringify(data);
+  if (enc.encode(text).byteLength > MAX_PAYLOAD_BYTES) throw new Error('PAYLOAD_TOO_LARGE');
+  const sealed = await seal(key, enc.encode(text), aadData);
+  return { ...envelope, iv: sealed.iv, ciphertext: sealed.data, updatedAt: new Date().toISOString() };
+}
+
+/** ينشئ خزنة جديدة. مفتاح الاسترداد يُعرض مرة واحدة ولا يُحفظ. */
+export async function createSession(data, passphrase, options = {}) {
+  const rawKey = random(32);
+  const recoveryBytes = random(32);
+  const recovery = await seal(await aesKey(recoveryBytes, ['encrypt']), rawKey, aadRecovery);
+  const wrapped = await wrapWithPassphrase(rawKey, passphrase, options.iterations ?? DEFAULT_PBKDF2_ITERATIONS);
+  const key = await aesKey(rawKey, ['encrypt', 'decrypt']);
+  const envelope = await resealData({
+    format: 'mb-encrypted-vault', schemaVersion: 4, kdf: 'PBKDF2-SHA256', cipher: 'AES-256-GCM',
+    ...wrapped, recovery, createdAt: new Date().toISOString()
+  }, key, data);
+  rawKey.fill(0);
+  const recoveryKey = Array.from(recoveryBytes, (b) => b.toString(16).padStart(2, '0'))
+    .join('').toUpperCase().match(/.{8}/g).join('-');
+  return { envelope, key, recoveryKey };
+}
+
+async function sessionFromRawKey(envelope, rawKey) {
+  const key = await aesKey(rawKey, ['encrypt', 'decrypt']);
+  const data = safeJsonParse(dec.decode(await open(key, envelope.iv, envelope.ciphertext, aadData)));
+  return { envelope, key, data };
+}
+
+export async function openSession(envelope, passphrase) {
+  const kek = await deriveAesKey(passphrase, base64ToBytes(envelope.salt), envelope.iter);
+  const rawKey = await open(kek, envelope.wrapIv, envelope.wrappedKey, aadPass);
+  return sessionFromRawKey(envelope, rawKey);
+}
+
+/** استرداد بمفتاح الاسترداد مع تعيين كلمة مرور جديدة. */
+export async function recoverSession(envelope, recoveryKey, newPassphrase, options = {}) {
+  const hex = String(recoveryKey).replace(/[^0-9a-f]/gi, '');
+  if (hex.length !== 64 || !envelope?.recovery) throw new Error('INVALID_RECOVERY_KEY');
+  const bytes = new Uint8Array(hex.match(/../g).map((h) => parseInt(h, 16)));
+  const rawKey = await open(await aesKey(bytes, ['decrypt']), envelope.recovery.iv, envelope.recovery.data, aadRecovery);
+  const wrapped = await wrapWithPassphrase(rawKey, newPassphrase, options.iterations ?? envelope.iter);
+  return sessionFromRawKey({ ...envelope, ...wrapped }, rawKey);
 }

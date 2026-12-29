@@ -1,6 +1,9 @@
 // Zero innerHTML, zero inline handlers — pure DOM API rendering (strict CSP compatible)
-import { CryptoVault, IndexedDBVaultStore } from '../../../packages/crypto-vault/src/index.mjs';
+import { CryptoVault, IndexedDBVaultStore, createAutoLock } from '../../../packages/crypto-vault/src/index.mjs';
 import { auditFlowsQuality, auditHistoricalBarsQuality } from '../../../packages/core-ledger/src/index.mjs';
+
+import { fetchStockQuote, summarizeFlows, classifyFlowSession } from '../../../packages/market-data/src/index.mjs';
+import { renderEntry } from './entry.mjs';
 
 const vault = new CryptoVault(new IndexedDBVaultStore());
 
@@ -29,6 +32,42 @@ function setStatus(msg, kind = '') {
 
 function safeJson(raw) {
   try { return JSON.parse(raw); } catch { return null; }
+}
+
+let state = { payload: null, previous: null };
+
+function localToday() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+async function save(payload) {
+  try {
+    await vault.save(payload);
+  } catch (err) {
+    // خزنة قديمة: تُرقّى من محفظتي حيث يظهر مفتاح الاسترداد.
+    if (err.message === 'VAULT_LOCKED') throw new Error('افتح الخزنة من محفظتي مرة واحدة أولًا');
+    throw err;
+  }
+}
+
+async function applyChange(mutate) {
+  try {
+    const before = state.payload;
+    const wlt = safeJson(before.data.wlt1);
+    const basira = safeJson(before.data.basira_egx_state_v1);
+    if (!wlt || !basira) throw new Error('بيانات محفظتي أو بصيرة غير موجودة في الخزنة');
+    const pair = mutate({ wlt, basira });
+    const next = structuredClone(before);
+    next.data.wlt1 = JSON.stringify(pair.wlt);
+    next.data.basira_egx_state_v1 = JSON.stringify(pair.basira);
+    await save(next);
+    state.previous = before;
+    renderDashboard(next);
+    setStatus('تم الحفظ.', 'ok');
+  } catch (err) {
+    setStatus(`لم يُحفظ: ${err.message}`, 'bad');
+  }
 }
 
 function renderDashboard(vaultPayload) {
@@ -106,6 +145,25 @@ function renderDashboard(vaultPayload) {
   r2.append(el('span', '', 'الشموع التاريخية'), el('span', histReport.healthy ? 'ok' : 'warn', `${histReport.totalSymbols} أسهم · ${histReport.issuesCount} ملاحظة`));
   flowsPanel.appendChild(r2);
 
+  const flowList = Array.isArray(basira.flows) ? basira.flows : [];
+  if (flowList.length > 0) {
+    const flSum = summarizeFlows(flowList, 10);
+    const latest = flowList.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+    const r3 = el('div', 'row');
+    r3.append(
+      el('span', '', `صافي آخر ${flSum.count} جلسات (أجانب / مؤسسات / مصريون)`),
+      el('span', '', `${fmt(flSum.fo, 1)} / ${fmt(flSum.inst, 1)} / ${fmt(flSum.eg, 1)} م`)
+    );
+    flowsPanel.appendChild(r3);
+
+    const r4 = el('div', 'row');
+    r4.append(
+      el('span', '', `تصنيف آخر جلسة (${latest?.date || '—'})`),
+      el('span', '', classifyFlowSession(latest))
+    );
+    flowsPanel.appendChild(r4);
+  }
+
   histReport.findings.slice(0, 6).forEach((f) => {
     const r = el('div', 'row');
     r.append(el('span', '', `${f.sym} · ${f.date}`), el('span', f.severity === 'warn' ? 'bad' : 'warn', f.detail));
@@ -113,12 +171,17 @@ function renderDashboard(vaultPayload) {
   });
 
   document.getElementById('dashboard').classList.remove('hidden');
+
+  state = { payload: vaultPayload, previous: state.previous };
+  renderEntry(document.getElementById('entryPanel'), basira, localToday(), applyChange);
+  document.getElementById('undoBtn').disabled = !state.previous;
 }
 
 document.getElementById('unlockBtn').addEventListener('click', async () => {
   const pass = document.getElementById('passInput').value;
   try {
     const payload = await vault.unlock(pass);
+    autoLock.start();
     renderDashboard(payload);
     setStatus('تم فتح الخزنة وعرض بيانات بصيرة بنجاح.', 'ok');
   } catch (err) {
@@ -127,8 +190,87 @@ document.getElementById('unlockBtn').addEventListener('click', async () => {
 });
 
 document.getElementById('lockBtn').addEventListener('click', async () => {
+  autoLock.stop();
+  state = { payload: null, previous: null };
+  clearNode(document.getElementById('entryPanel'));
   await vault.lock();
+  ['kpiGrid', 'holdingsPanel', 'flowsPanel'].forEach((id) => clearNode(document.getElementById(id)));
   document.getElementById('dashboard').classList.add('hidden');
   document.getElementById('passInput').value = '';
   setStatus('تم قفل الخزنة ومسح البيانات من الذاكرة.');
 });
+
+// قفل تلقائي بعد 5 دقائق خمول.
+const autoLock = createAutoLock({ onLock: () => document.getElementById('lockBtn').click() });
+['pointerdown', 'keydown', 'scroll'].forEach((e) => window.addEventListener(e, () => autoLock.touch(), { passive: true }));
+document.addEventListener('visibilitychange', () => autoLock.check());
+
+document.getElementById('undoBtn').addEventListener('click', async () => {
+  if (!state.previous) return;
+  try {
+    await save(state.previous);
+    const restored = state.previous;
+    state.previous = null;
+    renderDashboard(restored);
+    setStatus('تم التراجع عن آخر حفظ.', 'ok');
+  } catch (err) {
+    setStatus(`تعذّر التراجع: ${err.message}`, 'bad');
+  }
+});
+
+const refreshStocksBtn = document.getElementById('refreshStocksBtn');
+if (refreshStocksBtn) {
+  refreshStocksBtn.addEventListener('click', async () => {
+    if (!state.payload) return;
+    refreshStocksBtn.disabled = true;
+    const prevLabel = refreshStocksBtn.textContent;
+    refreshStocksBtn.textContent = 'جاري جلب الأسعار…';
+    try {
+      const before = state.payload;
+      const next = structuredClone(before);
+      const basira = safeJson(next.data.basira_egx_state_v1);
+      const wlt = safeJson(next.data.wlt1);
+      if (!basira || !Array.isArray(basira.holdings) || basira.holdings.length === 0) {
+        setStatus('لا توجد أسهم مفتوحة لتحديثها.', 'warn');
+        return;
+      }
+      let updated = 0;
+      const failed = [];
+      for (const h of basira.holdings) {
+        if (!h?.sym) continue;
+        try {
+          const q = await fetchStockQuote(h.sym);
+          if (q && q.price > 0) {
+            h.price = q.price;
+            updated++;
+          } else {
+            failed.push(h.sym);
+          }
+        } catch {
+          failed.push(h.sym);
+        }
+      }
+      if (updated === 0) {
+        setStatus('تعذّر تحديث أسعار الأسهم حالياً — تحقق من الاتصال.', 'bad');
+        return;
+      }
+      const newSumMv = basira.holdings.reduce((s, h) => s + Number(h.qty || 0) * Number(h.price || 0), 0);
+      next.data.basira_egx_state_v1 = JSON.stringify(basira);
+      if (wlt && wlt.man) {
+        wlt.man.sm = Number(newSumMv.toFixed(2));
+        wlt.man.sd = localToday();
+        next.data.wlt1 = JSON.stringify(wlt);
+      }
+      await save(next);
+      state.previous = before;
+      renderDashboard(next);
+      const suffix = failed.length ? ` (تعذّر: ${failed.join('، ')})` : '';
+      setStatus(`تم تحديث ${updated} أسهم بنجاح${suffix}.`, 'ok');
+    } catch (err) {
+      setStatus(`تعذّر تحديث الأسعار: ${err.message}`, 'bad');
+    } finally {
+      refreshStocksBtn.disabled = false;
+      refreshStocksBtn.textContent = prevLabel;
+    }
+  });
+}

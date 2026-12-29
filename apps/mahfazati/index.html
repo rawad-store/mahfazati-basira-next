@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://scanner.tradingview.com https://yahoo-proxy.tarek500500.workers.dev https://cdn.jsdelivr.net https://open.er-api.com https://api.gold-api.com https://www.imf.org https://api.worldbank.org https://query1.finance.yahoo.com; base-uri 'none'; form-action 'none';">
   <title>محفظتي — الجيل الجديد (خزنة مشفّرة)</title>
-  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="apple-touch-icon" href="../../icon-192.png">
   <link rel="stylesheet" href="./src/styles.css">
 </head>
 <body>
@@ -32,15 +34,31 @@
         <input id="backupFile" type="file" accept="application/json,.json">
         <button id="importBtn" type="button" class="btn">تحقق وتشفير وحفظ</button>
       </div>
+      <div id="recoveryBox" role="alert"></div>
+      <div class="row-form mt">
+        <label for="recoveryInput" class="lbl">نسيت كلمة المرور؟ أدخل مفتاح الاسترداد، واكتب كلمة المرور الجديدة في الحقل الأعلى:</label>
+        <input id="recoveryInput" type="text" autocomplete="off" dir="ltr">
+        <button id="recoverBtn" type="button" class="btn btn-sec">استرداد</button>
+      </div>
       <p id="statusMsg" class="status" role="status"></p>
     </section>
 
     <section id="dashboard" class="hidden" aria-label="لوحة المؤشرات">
       <section id="kpiGrid" class="kpis"></section>
+      <section class="panel">
+        <div class="row-form">
+          <button id="undoBtn" type="button" class="btn btn-sec">تراجع عن آخر حفظ</button>
+          <button id="refreshMarketBtn" type="button" class="btn btn-sec">تحديث الدولار والذهب</button>
+          <button id="exportBtn" type="button" class="btn">تنزيل نسخة مشفّرة</button>
+        </div>
+        <p id="backupBanner" class="status" role="status"></p>
+      </section>
+      <section id="entryPanel" class="panel"></section>
       <section id="reconPanel" class="panel"></section>
       <section id="qualityPanel" class="panel"></section>
     </section>
   </main>
   <script type="module" src="./src/app.mjs"></script>
+  <script type="module" src="../../register-sw.mjs"></script>
 </body>
 </html>

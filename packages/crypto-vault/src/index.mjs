@@ -1,4 +1,5 @@
-import { encryptEnvelope, decryptEnvelope, safeJsonParse, sha256Hex } from './crypto.mjs';
+import { decryptEnvelope, safeJsonParse, createSession, openSession, recoverSession, resealData } from './crypto.mjs';
+export { createAutoLock } from './auto-lock.mjs';
 
 export { IndexedDBVaultStore } from './idb-store.mjs';
 export {
@@ -29,6 +30,7 @@ export class CryptoVault {
   #store;
   #vaultKey = 'mb_vault_envelope_v3';
   #unlockedData = null;
+  #session = null;
   #lockCorrupted = false;
 
   constructor(store = new MemoryVaultStore()) {
@@ -45,34 +47,95 @@ export class CryptoVault {
 
   async lock() {
     this.#unlockedData = null;
+    this.#session = null;
   }
 
-  async saveEncrypted(data, passphrase, options = {}) {
-    const envelope = await encryptEnvelope(data, passphrase, options);
-    await this.#store.set(this.#vaultKey, JSON.stringify(envelope));
+  #remember(session, data) {
+    this.#session = { envelope: session.envelope, key: session.key };
     this.#lockCorrupted = false;
     this.#unlockedData = structuredClone(data);
-    return envelope;
   }
 
-  async unlock(passphrase) {
+  async #readEnvelope() {
     const raw = await this.#store.get(this.#vaultKey);
     if (!raw) throw new Error('VAULT_NOT_INITIALIZED');
-    let envelope;
     try {
-      envelope = safeJsonParse(raw);
+      const envelope = safeJsonParse(raw);
       if (!envelope || envelope.format !== 'mb-encrypted-vault' || !envelope.ciphertext) {
         throw new Error('CORRUPT_LOCK');
       }
+      return envelope;
     } catch {
       this.#lockCorrupted = true;
-      this.#unlockedData = null;
+      await this.lock();
       throw new Error('VAULT_CORRUPTED_FAIL_CLOSED');
     }
-    const data = await decryptEnvelope(envelope, passphrase);
-    this.#lockCorrupted = false;
-    this.#unlockedData = data;
-    return structuredClone(data);
+  }
+
+  /** خزنة جديدة (تحل محل السابقة). تُعيد مفتاح الاسترداد لعرضه مرة واحدة. */
+  async create(data, passphrase, options = {}) {
+    const session = await createSession(data, passphrase, options);
+    await this.#store.set(this.#vaultKey, JSON.stringify(session.envelope));
+    this.#remember(session, data);
+    return session.recoveryKey;
+  }
+
+  async saveEncrypted(data, passphrase, options = {}) {
+    await this.create(data, passphrase, options);
+    return structuredClone(this.#session.envelope);
+  }
+
+  /** حفظ تعديل أثناء فتح الخزنة، دون طلب كلمة المرور. */
+  async save(data) {
+    const session = this.#session;
+    if (!session) throw new Error('VAULT_LOCKED');
+    const stored = await this.#readEnvelope();
+    if (stored.wrappedKey !== session.envelope.wrappedKey) throw new Error('VAULT_CHANGED_ELSEWHERE');
+    const envelope = await resealData(session.envelope, session.key, data);
+    if (this.#session !== session) throw new Error('VAULT_LOCKED');
+    await this.#store.set(this.#vaultKey, JSON.stringify(envelope));
+    this.#remember({ envelope, key: session.key }, data);
+  }
+
+  /** الخزنة القديمة (v3) تُفتح ثم تُرقّى؛ يُعاد مفتاح استرداد جديد في هذه الحالة فقط. */
+  async unlockAndUpgrade(passphrase, options = {}) {
+    const envelope = await this.#readEnvelope();
+    if (envelope.schemaVersion !== 4) {
+      const data = await decryptEnvelope(envelope, passphrase);
+      const recoveryKey = await this.create(data, passphrase, { iterations: envelope.iter, ...options });
+      return { data: structuredClone(data), recoveryKey };
+    }
+    const session = await openSession(envelope, passphrase);
+    this.#remember(session, session.data);
+    return { data: structuredClone(session.data), recoveryKey: null };
+  }
+
+  /** قراءة فقط: لا تغيّر صيغة الخزنة. */
+  async unlock(passphrase) {
+    const envelope = await this.#readEnvelope();
+    if (envelope.schemaVersion !== 4) {
+      const data = await decryptEnvelope(envelope, passphrase);
+      this.#session = null;
+      this.#lockCorrupted = false;
+      this.#unlockedData = data;
+      return structuredClone(data);
+    }
+    return (await this.unlockAndUpgrade(passphrase)).data;
+  }
+
+  async recover(recoveryKey, newPassphrase) {
+    const session = await recoverSession(await this.#readEnvelope(), recoveryKey, newPassphrase);
+    await this.#store.set(this.#vaultKey, JSON.stringify(session.envelope));
+    this.#remember(session, session.data);
+    return structuredClone(session.data);
+  }
+
+  /** استعادة نسخة مشفّرة: لا تُحفظ إلا بعد نجاح فكها. */
+  async restore(raw, passphrase) {
+    const data = await decryptEnvelope(safeJsonParse(raw), passphrase);
+    await this.#store.set(this.#vaultKey, raw);
+    await this.lock();
+    return data;
   }
 
   readUnlocked() {
@@ -81,9 +144,10 @@ export class CryptoVault {
     return structuredClone(this.#unlockedData);
   }
 
+  /** يصدر مفتاح استرداد جديدًا ويبطل القديم. */
   async changePassphrase(currentPassphrase, newPassphrase, options = {}) {
     const data = await this.unlock(currentPassphrase);
-    return this.saveEncrypted(data, newPassphrase, options);
+    return this.create(data, newPassphrase, options);
   }
 
   async exportEncryptedEnvelopeString() {

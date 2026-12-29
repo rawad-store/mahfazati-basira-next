@@ -1,14 +1,16 @@
 {
   "name": "mahfazati-basira-next",
   "private": true,
-  "version": "1.5.0",
+  "version": "2.7.0",
   "type": "module",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
-    "test": "node --test packages/crypto-vault/src/vault.test.mjs packages/core-ledger/src/ledger.test.mjs packages/core-ledger/src/phase2.test.mjs services/edge-gateway/src/gateway.test.mjs",
+    "test": "node --test packages/crypto-vault/src/vault.test.mjs packages/crypto-vault/src/session.test.mjs packages/core-ledger/src/ledger.test.mjs packages/core-ledger/src/phase2.test.mjs packages/core-ledger/src/zakat-base.test.mjs packages/core-ledger/src/wealth.test.mjs packages/core-ledger/src/mutations.test.mjs packages/core-ledger/src/holdings.test.mjs services/edge-gateway/src/gateway.test.mjs packages/market-data/src/market-data.test.mjs packages/market-data/src/flows.test.mjs",
     "test:vault": "node --test packages/crypto-vault/src/vault.test.mjs",
     "test:ledger": "node --test packages/core-ledger/src/ledger.test.mjs",
     "audit:security": "node scripts/security-audit.mjs",
-    "verify": "npm test && npm run audit:security"
+    "verify": "npm test && npm run audit:security",
+    "build": "node scripts/build.mjs",
+    "test:market": "node --test packages/market-data/src/market-data.test.mjs packages/market-data/src/flows.test.mjs"
   }
 }
