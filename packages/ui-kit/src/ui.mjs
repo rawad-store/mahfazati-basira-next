@@ -97,6 +97,7 @@ export function svgIcon(name, className = 'svg-icon') {
 }
 
 export function initTheme() {
+  try { if (typeof document !== 'undefined') setTimeout(() => installScrollTopButton(), 0); } catch (_) {}
   try {
     const saved = localStorage.getItem(THEME_KEY);
     const preferDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -439,4 +440,279 @@ export function renderSessionFlowChart(sessions) {
 
   wrap.append(svg, readout);
   return wrap;
+}
+
+// === v3.1.0 Modern Executive UX Kit (pure DOM, zero innerHTML) ===
+
+export function showToast(message, tone = 'info', duration = 3200) {
+  let host = document.getElementById('mbToastHost');
+  if (!host) {
+    host = el('div', 'mb-toast-host');
+    host.id = 'mbToastHost';
+    host.setAttribute('role', 'status');
+    host.setAttribute('aria-live', 'polite');
+    document.body.appendChild(host);
+  }
+  const item = el('div', `mb-toast mb-toast-${tone}`, String(message || ''));
+  host.appendChild(item);
+  requestAnimationFrame(() => item.classList.add('is-visible'));
+  setTimeout(() => {
+    item.classList.remove('is-visible');
+    setTimeout(() => item.remove(), 260);
+  }, duration);
+}
+
+export function installScrollTopButton() {
+  if (typeof document === 'undefined' || document.getElementById('mbScrollTopBtn')) return;
+
+  // Thin top reading progress bar
+  const bar = el('div', 'mb-read-progress');
+  bar.id = 'mbReadProgress';
+  const barFill = el('div', 'mb-read-progress-fill');
+  bar.appendChild(barFill);
+  document.body.appendChild(bar);
+
+  // Floating scroll-to-top button with SVG circular progress ring
+  const btn = el('button', 'mb-scroll-top');
+  btn.id = 'mbScrollTopBtn';
+  btn.type = 'button';
+  btn.setAttribute('aria-label', 'العودة إلى أعلى الصفحة');
+  btn.title = 'العودة إلى أعلى الصفحة';
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 44 44');
+  svg.setAttribute('class', 'mb-scroll-ring');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const r = 19;
+  const circ = 2 * Math.PI * r;
+  const track = document.createElementNS(ns, 'circle');
+  track.setAttribute('cx', '22'); track.setAttribute('cy', '22'); track.setAttribute('r', String(r));
+  track.setAttribute('class', 'mb-ring-track');
+
+  const prog = document.createElementNS(ns, 'circle');
+  prog.setAttribute('cx', '22'); prog.setAttribute('cy', '22'); prog.setAttribute('r', String(r));
+  prog.setAttribute('class', 'mb-ring-prog');
+  prog.setAttribute('stroke-dasharray', String(circ));
+  prog.setAttribute('stroke-dashoffset', String(circ));
+
+  const arrow = document.createElementNS(ns, 'path');
+  arrow.setAttribute('d', 'M22 29V15M15.5 21.5L22 15l6.5 6.5');
+  arrow.setAttribute('class', 'mb-ring-arrow');
+
+  svg.append(track, prog, arrow);
+  btn.appendChild(svg);
+  document.body.appendChild(btn);
+
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const ratio = Math.min(1, Math.max(0, scrollTop / maxScroll));
+    prog.setAttribute('stroke-dashoffset', String(circ * (1 - ratio)));
+    barFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    btn.classList.toggle('is-shown', scrollTop > 220);
+  };
+  window.addEventListener('scroll', () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  btn.addEventListener('click', () => {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  });
+  update();
+}
+
+export function renderInteractiveTable({ title = '', columns = [], rows = [], searchPlaceholder = 'بحث سريع...', emptyText = 'لا توجد بيانات مطابقة', exportName = '' } = {}) {
+  const wrap = el('section', 'mb-itbl-card');
+  const hdr = el('div', 'mb-itbl-hdr');
+  if (title) hdr.appendChild(el('h3', 'mb-itbl-ttl', title));
+
+  const controls = el('div', 'mb-itbl-controls');
+  const search = el('input', 'mb-itbl-search');
+  search.type = 'search';
+  search.placeholder = searchPlaceholder;
+  search.setAttribute('aria-label', searchPlaceholder);
+  controls.appendChild(search);
+
+  let sortCol = null;
+  let sortDir = -1; // -1 desc, 1 asc
+
+  const getFiltered = () => {
+    const q = (search.value || '').trim().toLowerCase();
+    let list = rows.filter((row) => !q || columns.some((c) => String(row[c.key] ?? '').toLowerCase().includes(q)));
+    if (sortCol) {
+      list = [...list].sort((a, b) => {
+        const va = a[sortCol];
+        const vb = b[sortCol];
+        if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * sortDir;
+        return String(va ?? '').localeCompare(String(vb ?? ''), 'ar') * sortDir;
+      });
+    }
+    return list;
+  };
+
+  if (exportName) {
+    const csvBtn = el('button', 'btn btn-sec mb-itbl-exp', '⬇ CSV');
+    csvBtn.type = 'button';
+    csvBtn.addEventListener('click', () => {
+      const esc = (v) => {
+        const s = String(v ?? '');
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const lines = [columns.map((c) => esc(c.label)).join(',')];
+      getFiltered().forEach((r) => lines.push(columns.map((c) => esc(r[c.key])).join(',')));
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = exportName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      showToast('تم تصدير الجدول محلياً (CSV)', 'ok');
+    });
+    controls.appendChild(csvBtn);
+  }
+  hdr.appendChild(controls);
+  wrap.appendChild(hdr);
+
+  const scroller = el('div', 'mb-itbl-scroll');
+  const table = el('table', 'mb-itbl');
+  const thead = el('thead');
+  const hr = el('tr');
+  const thRefs = [];
+  columns.forEach((col) => {
+    const th = el('th', col.numeric ? 'num' : '');
+    const btn = el('button', 'mb-itbl-sort', col.label);
+    btn.type = 'button';
+    const arrow = el('span', 'mb-sort-ind', ' ↕');
+    btn.appendChild(arrow);
+    btn.addEventListener('click', () => {
+      if (sortCol === col.key) sortDir *= -1;
+      else { sortCol = col.key; sortDir = col.numeric ? -1 : 1; }
+      thRefs.forEach(({ key, arrowEl }) => {
+        arrowEl.textContent = key === sortCol ? (sortDir === 1 ? ' ▲' : ' ▼') : ' ↕';
+      });
+      drawBody();
+    });
+    thRefs.push({ key: col.key, arrowEl: arrow });
+    th.appendChild(btn);
+    hr.appendChild(th);
+  });
+  thead.appendChild(hr);
+  table.appendChild(thead);
+
+  const tbody = el('tbody');
+  table.appendChild(tbody);
+  scroller.appendChild(table);
+  wrap.appendChild(scroller);
+
+  const drawBody = () => {
+    clearNode(tbody);
+    const list = getFiltered();
+    if (!list.length) {
+      const tr = el('tr');
+      const td = el('td', 'mb-itbl-empty', emptyText);
+      td.colSpan = Math.max(1, columns.length);
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+    list.forEach((row) => {
+      const tr = el('tr');
+      columns.forEach((col) => {
+        const val = row[col.key];
+        const td = el('td', col.numeric ? 'num' : '');
+        if (typeof col.render === 'function') {
+          const out = col.render(val, row);
+          if (out instanceof Node) td.appendChild(out);
+          else td.textContent = String(out ?? '');
+        } else {
+          td.textContent = String(val ?? '—');
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  };
+  search.addEventListener('input', drawBody);
+  drawBody();
+  return wrap;
+}
+
+export function renderSparkTrendChart({ title = '', points = [], color = '#0d9488' } = {}) {
+  const card = el('div', 'mb-spark-card');
+  if (title) card.appendChild(el('div', 'mb-spark-ttl', title));
+  if (!points.length) {
+    card.appendChild(el('p', 'sub', 'لا توجد نقاط كافية للرسم'));
+    return card;
+  }
+  const readOut = el('div', 'mb-spark-readout', `آخر نقطة: ${points[points.length - 1].label} — ${fmt(points[points.length - 1].value)}`);
+  const ns = 'http://www.w3.org/2000/svg';
+  const w = 320, h = 92, pad = 8;
+  const vals = points.map((p) => Number(p.value) || 0);
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = Math.max(1e-6, max - min);
+  const xAt = (i) => pad + (points.length === 1 ? (w - pad * 2) / 2 : (i / (points.length - 1)) * (w - pad * 2));
+  const yAt = (v) => h - pad - ((v - min) / span) * (h - pad * 2);
+
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('class', 'mb-spark-svg');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', title || 'مخطط الاتجاه');
+
+  const dLine = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.value).toFixed(1)}`).join(' ');
+  const dArea = `${dLine} L${xAt(points.length - 1).toFixed(1)},${h - pad} L${xAt(0).toFixed(1)},${h - pad} Z`;
+
+  const area = document.createElementNS(ns, 'path');
+  area.setAttribute('d', dArea);
+  area.setAttribute('fill', color);
+  area.setAttribute('fill-opacity', '0.14');
+
+  const line = document.createElementNS(ns, 'path');
+  line.setAttribute('d', dLine);
+  line.setAttribute('fill', 'none');
+  line.setAttribute('stroke', color);
+  line.setAttribute('stroke-width', '2.5');
+  line.setAttribute('stroke-linecap', 'round');
+  line.setAttribute('stroke-linejoin', 'round');
+
+  svg.append(area, line);
+  points.forEach((p, i) => {
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', xAt(i).toFixed(1));
+    dot.setAttribute('cy', yAt(p.value).toFixed(1));
+    dot.setAttribute('r', i === points.length - 1 ? '4' : '3');
+    dot.setAttribute('fill', color);
+    dot.setAttribute('class', 'mb-spark-dot');
+    dot.setAttribute('tabindex', '0');
+    const show = () => { readOut.textContent = `${p.label}: ${fmt(p.value)}`; };
+    dot.addEventListener('mouseenter', show);
+    dot.addEventListener('focus', show);
+    dot.addEventListener('click', show);
+    svg.appendChild(dot);
+  });
+
+  card.append(readOut, svg);
+  return card;
+}
+
+export function renderSectionJumpBar(items = []) {
+  const nav = el('nav', 'mb-jump-bar');
+  nav.setAttribute('aria-label', 'التنقل السريع بين الأقسام');
+  items.forEach(({ id, label }) => {
+    const b = el('button', 'mb-jump-pill', label);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      const target = document.getElementById(id);
+      if (!target) return;
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    });
+    nav.appendChild(b);
+  });
+  return nav;
 }

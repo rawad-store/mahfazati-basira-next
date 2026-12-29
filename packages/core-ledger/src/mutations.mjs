@@ -20,6 +20,8 @@ export const TX_KINDS = Object.freeze({
   dividend: { label: 'توزيعات أسهم', type: 'Profit', amount: true, prefix: 'توزيعات' },
   fee: { label: 'رسوم اشتراك', type: 'Fee', amount: true },
   purification: { label: 'تطهير', type: 'Tathir', amount: true },
+  zakat: { label: 'زكاة', type: 'Zakat', amount: true },
+  zakatStocks: { label: 'زكاة بورصة', type: 'ZakatStocks', amount: true },
   realEstate: { label: 'دفعة العقار الحالي', type: 'RealEstate', amount: true }
 });
 
@@ -36,6 +38,11 @@ export function addTransaction(wlt, { kind, date, note = '', grams, amount }) {
   if (k.prefix && !text.startsWith(k.prefix)) text = `${k.prefix} ${text}`.trim();
   const next = structuredClone(wlt);
   next.tx = [...(next.tx || []), [k.type, date, text || k.label, 0, g, egp]];
+  if (k.type === 'Zakat' || k.type === 'ZakatStocks') {
+    next.zk = { ...next.zk };
+    next.zk.paid = Math.round((Number(next.zk.paid || 0) + egp) * 100) / 100;
+    next.zk.payments = [...(next.zk.payments || []), { d: date, a: egp, dest: k.type, n: text || k.label }];
+  }
   return next;
 }
 
@@ -86,14 +93,84 @@ export function updateProperty(wlt, index, changes) {
   return next;
 }
 
-/** تسجيل دفعة زكاة. رصيد النقدية يُحدَّث منفصلًا. */
-export function payZakat(wlt, { amount, date, note = '' }) {
+const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
+function fxRateFor(wlt, cur) {
+  const u = Number(wlt?.usd || 0);
+  if (cur === 'USD') return u > 0 ? u : 0;
+  if (cur === 'QAR') return u > 0 ? u / 3.64 : 0;
+  if (cur === 'SAR') return u > 0 ? u / 3.75 : 0;
+  return 1;
+}
+
+/** تسجيل دفعة زكاة (Zakat أو ZakatStocks) مع خصم اختياري من أحد الأرصدة النقدية وتسجيل العملية. */
+export function payZakat(wlt, { amount, date, note = '', sourceIndex = -1, dest = 'Zakat' }) {
   if (!isDate(date)) throw new Error('أدخل التاريخ');
-  const a = num(amount, 'المبلغ', { positive: true });
+  const target = dest === 'ZakatStocks' ? 'ZakatStocks' : 'Zakat';
+  const a = r2(num(amount, 'المبلغ', { positive: true }));
   const next = structuredClone(wlt);
+  const srcIdx = sourceIndex === '' || sourceIndex === null || sourceIndex === undefined || sourceIndex === 'none'
+    ? -1 : Number(sourceIndex);
+
+  let srcMeta = null;
+  let srcLabel = 'تسجيل مباشر';
+  let tag = '';
+  if (Number.isInteger(srcIdx) && srcIdx >= 0) {
+    const acc = next.cash?.[srcIdx];
+    if (!acc) throw new Error('الحساب المختار غير موجود');
+    const name = String(acc[0] || 'رصيد');
+    const cur = String(acc[1] || 'EGP');
+    const avail = Number(acc[2] || 0);
+    const rate = fxRateFor(next, cur);
+    if (!(rate > 0)) throw new Error(`سعر صرف غير متاح للعملة: ${cur}`);
+    const deduct = r2(a / rate);
+    if (deduct > avail + 0.005) {
+      throw new Error(`الرصيد غير كافٍ في "${name}": المتاح ${avail.toFixed(2)} ${cur} والمطلوب ${deduct.toFixed(2)} ${cur}`);
+    }
+    acc[2] = Math.max(0, r2(avail - deduct));
+    srcMeta = { srcIdx, cur, nativeAmount: deduct, name };
+    srcLabel = `${name} (${deduct.toFixed(2)} ${cur})`;
+    tag = ` [zksrc:${srcIdx}:${deduct}]`;
+  }
+
+  const destLabel = target === 'ZakatStocks' ? 'زكاة بورصة' : 'الزكاة';
+  const cleanNote = String(note || '').trim().slice(0, 80);
+  const desc = `${cleanNote ? `${cleanNote} — ` : `دفع ${destLabel} — `}من: ${srcLabel} → إلى: ${destLabel}${tag}`;
+
+  next.tx = [...(next.tx || []), [target, date, desc, 0, 0, a]];
   next.zk = { ...next.zk };
-  next.zk.paid = Math.round((Number(next.zk.paid || 0) + a) * 100) / 100;
-  next.zk.payments = [...(next.zk.payments || []), { d: date, a, n: String(note).trim().slice(0, 80) }];
+  next.zk.paid = r2(Number(next.zk.paid || 0) + a);
+  next.zk.payments = [
+    ...(next.zk.payments || []),
+    { d: date, a, dest: target, n: cleanNote, ...(srcMeta ? { src: srcMeta } : {}) }
+  ];
+  return next;
+}
+
+/** التراجع عن عملية زكاة (Zakat أو ZakatStocks) مع استرجاع الرصيد المخصوم وخفض المدفوع بالدورة. */
+export function undoZakatPayment(wlt, txIndex) {
+  const next = structuredClone(wlt);
+  const row = next.tx?.[txIndex];
+  if (!row || (row[0] !== 'Zakat' && row[0] !== 'ZakatStocks')) {
+    throw new Error('العملية غير موجودة أو ليست دفعة زكاة');
+  }
+  const a = r2(Number(row[5] || 0));
+  const desc = String(row[2] || '');
+  const m = desc.match(/\[zksrc:(\d+):([\d.]+)\]/);
+  if (m) {
+    const si = Number(m[1]);
+    const nativeAmt = Number(m[2]);
+    if (next.cash?.[si] && Number.isFinite(nativeAmt) && nativeAmt > 0) {
+      next.cash[si][2] = r2(Number(next.cash[si][2] || 0) + nativeAmt);
+    }
+  }
+  next.tx.splice(txIndex, 1);
+  next.zk = { ...next.zk };
+  next.zk.paid = Math.max(0, r2(Number(next.zk.paid || 0) - a));
+  if (Array.isArray(next.zk.payments)) {
+    const pIdx = next.zk.payments.findIndex((p) => p && p.d === row[1] && r2(p.a) === a);
+    if (pIdx >= 0) next.zk.payments.splice(pIdx, 1);
+  }
   return next;
 }
 
@@ -102,4 +179,96 @@ export function refreshZakatBase(wlt, today) {
   if (wlt.zk?.manual || !wlt.zk?.due || today >= wlt.zk.due || !(wlt.usd > 0 && wlt.oz > 0)) return wlt;
   const base = zakatFromWallet(wlt, today).autoBase;
   return { ...wlt, zk: { ...wlt.zk, base, last: { d: today, v: base } } };
+}
+
+/** تعديل عملية قائمة في wlt.tx مع مزامنة الزكاة إذا كان النوع Zakat أو ZakatStocks. */
+export function updateTransaction(wlt, txIndex, { kind, date, note = '', grams, amount }) {
+  const prev = wlt.tx?.[txIndex];
+  if (!prev) throw new Error('العملية غير موجودة');
+  const k = TX_KINDS[kind];
+  if (!k) throw new Error('اختر نوع العملية');
+  if (!isDate(date)) throw new Error('أدخل التاريخ');
+  const sign = k.sign ?? 1;
+  const g = k.grams ? sign * num(grams, 'الجرامات', { positive: true }) : 0;
+  const egp = k.amount ? sign * num(amount, 'المبلغ', { positive: !k.grams }) : 0;
+  let text = String(note).trim().slice(0, 120);
+  if (kind.startsWith('trade') && /توزيع/.test(text)) throw new Error('ملاحظة الصفقة لا تحتوي كلمة «توزيع»');
+  if (k.prefix && !text.startsWith(k.prefix)) text = `${k.prefix} ${text}`.trim();
+
+  const next = structuredClone(wlt);
+  const oldType = prev[0];
+  const oldAmt = r2(Number(prev[5] || 0));
+  next.tx[txIndex] = [k.type, date, text || k.label, 0, g, egp];
+
+  const wasZk = oldType === 'Zakat' || oldType === 'ZakatStocks';
+  const isZk = k.type === 'Zakat' || k.type === 'ZakatStocks';
+  if (wasZk || isZk) {
+    next.zk = { ...next.zk };
+    const delta = (isZk ? r2(egp) : 0) - (wasZk ? oldAmt : 0);
+    next.zk.paid = Math.max(0, r2(Number(next.zk.paid || 0) + delta));
+  }
+  return next;
+}
+
+/** حذف أي عملية من wlt.tx؛ وإن كانت عملية زكاة يتم التراجع الآمن واسترداد الرصيد المخصوم. */
+export function deleteTransaction(wlt, txIndex) {
+  const row = wlt.tx?.[txIndex];
+  if (!row) throw new Error('العملية غير موجودة');
+  if (row[0] === 'Zakat' || row[0] === 'ZakatStocks') {
+    return undoZakatPayment(wlt, txIndex);
+  }
+  const next = structuredClone(wlt);
+  next.tx.splice(txIndex, 1);
+  return next;
+}
+
+/** إضافة دين مخصوم من وعاء الزكاة. */
+export function addDebt(wlt, { name, amount }) {
+  const label = String(name || '').trim().slice(0, 60);
+  if (!label) throw new Error('أدخل اسم الدين أو الالتزام');
+  const amt = r2(num(amount, 'مبلغ الدين', { positive: true }));
+  const next = structuredClone(wlt);
+  next.zk = { ...next.zk };
+  next.zk.debts = [...(next.zk.debts || []), { n: label, a: amt, on: true }];
+  return next;
+}
+
+/** حذف دين من وعاء الزكاة. */
+export function removeDebt(wlt, debtIndex) {
+  const next = structuredClone(wlt);
+  if (!next.zk?.debts?.[debtIndex]) throw new Error('الدين غير موجود');
+  next.zk = { ...next.zk, debts: [...next.zk.debts] };
+  next.zk.debts.splice(debtIndex, 1);
+  return next;
+}
+
+/** تصدير جميع العمليات إلى CSV متوافق مع Excel العربي (محلي بالكامل). */
+export function exportTransactionsCsv(wlt) {
+  const esc = (v) => {
+    const s = String(v ?? '');
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const header = ['النوع', 'التاريخ', 'الوصف', 'الدولار', 'الجرامات', 'المبلغ_ج.م'];
+  const rows = (wlt?.tx || []).map((r) => [r[0], r[1], String(r[2] || '').replace(/\s*\[zksrc:\d+:[\d.]+\]/g, ''), r[3] ?? 0, r[4] ?? 0, r[5] ?? 0]);
+  return '\uFEFF' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+}
+
+/** إضافة قيد في سجل القرارات المحلي (Journal). */
+export function addJournalEntry(wlt, { date, title, decision, outcome = '' }) {
+  if (!isDate(date)) throw new Error('أدخل التاريخ');
+  const t = String(title || '').trim().slice(0, 80);
+  const d = String(decision || '').trim().slice(0, 400);
+  if (!t || !d) throw new Error('أدخل عنوان القرار وتفاصيله');
+  const next = structuredClone(wlt);
+  next.journal = [{ id: `${date}-${Date.now()}`, d: date, t, dec: d, out: String(outcome || '').trim().slice(0, 300) }, ...(next.journal || [])];
+  return next;
+}
+
+/** حذف قيد من سجل القرارات المحلي. */
+export function removeJournalEntry(wlt, idx) {
+  const next = structuredClone(wlt);
+  if (!next.journal?.[idx]) throw new Error('القيد غير موجود');
+  next.journal = [...next.journal];
+  next.journal.splice(idx, 1);
+  return next;
 }
