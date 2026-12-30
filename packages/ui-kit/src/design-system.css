@@ -1285,9 +1285,15 @@ input[type="range"].sim-slider::-moz-range-thumb {
 /* =====================================================================
    v3.4.0 Mobile Fintech Visual Polish & Update/Session UI
    ===================================================================== */
-html, body {
-  overscroll-behavior-y: contain;
+/* v3.4.2: أُزيلت overscroll-behavior-y من html/body لأنها كانت بتقفل التمرير على بعض متصفحات الموبايل.
+   منع السحب لإعادة التحميل بقى على عناصر التحكم فقط، مش على جذر الصفحة. */
+body {
   -webkit-tap-highlight-color: transparent;
+}
+.mb-update-bar,
+.bottom-nav,
+.mb-bottom-nav {
+  overscroll-behavior: contain;
 }
 
 .shell {
@@ -1430,4 +1436,169 @@ nav[aria-label="التنقل الرئيسي"] {
   background: var(--surface-soft);
   border: 1px solid var(--border);
   white-space: nowrap;
+}
+
+/* =====================================================================
+   v3.5.0 — لمسة «تطبيق حديث»: حركة، تفاعل، وتفاصيل دقيقة
+   الهوية والألوان كما هي. كل الحركة تحترم prefers-reduced-motion.
+   ===================================================================== */
+:root{
+  --ease-out: cubic-bezier(.22,1,.36,1);
+  --ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --dur-1: 140ms;
+  --dur-2: 220ms;
+  --dur-3: 380ms;
+}
+
+/* انتقال ناعم عند تبديل الوضع الليلي/النهاري */
+html, body{ transition: background-color var(--dur-2) ease, color var(--dur-2) ease; }
+.shell, .card, .hero-card, .launcher-card, .bottom-nav{
+  transition: background-color var(--dur-2) ease, border-color var(--dur-2) ease, color var(--dur-2) ease;
+}
+
+/* ظهور متدرّج لأقسام الصفحة عند الفتح */
+@keyframes mbRise{ from{opacity:0; transform:translateY(10px) scale(.995);} to{opacity:1; transform:none;} }
+.shell > *{ animation: mbRise var(--dur-3) var(--ease-out) both; }
+.shell > *:nth-child(1){ animation-delay: 20ms; }
+.shell > *:nth-child(2){ animation-delay: 60ms; }
+.shell > *:nth-child(3){ animation-delay: 100ms; }
+.shell > *:nth-child(4){ animation-delay: 140ms; }
+.shell > *:nth-child(5){ animation-delay: 180ms; }
+.shell > *:nth-child(n+6){ animation-delay: 220ms; }
+
+/* أزرار: ضغطة محسوسة + توهج خفيف + حالة تركيز واضحة */
+button, .btn, a[role="button"], .launcher-card, .chip, .pill{
+  transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-2) var(--ease-out),
+              background-color var(--dur-2) ease, border-color var(--dur-2) ease, filter var(--dur-2) ease;
+  will-change: transform;
+}
+button:active, .btn:active, a[role="button"]:active, .launcher-card:active{ transform: scale(.97); }
+@media (hover:hover){
+  button:hover, .btn:hover, a[role="button"]:hover{ filter: brightness(1.04); }
+  .launcher-card:hover{ transform: translateY(-2px); box-shadow: 0 12px 28px -14px rgba(15,23,42,.35) !important; }
+}
+:is(button,a,[role="button"],input,select,summary):focus-visible{
+  outline: 2px solid #14b8a6; outline-offset: 2px; border-radius: 10px;
+}
+
+/* الشريط السفلي: مؤشر نشِط ينزلق + نبضة أيقونة */
+.bottom-nav button, .mb-bottom-nav button, nav[aria-label="التنقل الرئيسي"] button{
+  position: relative; transition: color var(--dur-2) ease, transform var(--dur-1) var(--ease-spring);
+}
+.bottom-nav button[aria-current="page"], .mb-bottom-nav button[aria-current="page"],
+nav[aria-label="التنقل الرئيسي"] button[aria-current="page"]{ transform: translateY(-1px); }
+.bottom-nav button:active, .mb-bottom-nav button:active{ transform: scale(.94); }
+
+/* بطاقات البوابة: حافة ضوئية دقيقة عند المرور */
+.launcher-card{ position: relative; overflow: hidden; }
+.launcher-card::after{
+  content:""; position:absolute; inset:0; border-radius: inherit; pointer-events:none;
+  background: linear-gradient(120deg, rgba(255,255,255,.35), transparent 42%);
+  opacity:0; transition: opacity var(--dur-2) ease;
+}
+@media (hover:hover){ .launcher-card:hover::after{ opacity:.55; } }
+
+/* أرقام ومؤشرات: حركة ظهور مرة واحدة */
+@keyframes mbPop{ 0%{opacity:0; transform:scale(.94);} 100%{opacity:1; transform:none;} }
+.hero-card, .mb-hero, .mb-summary{ animation: mbPop var(--dur-3) var(--ease-spring) both; }
+
+/* حقول الإدخال: حافة تفاعلية */
+input, select, textarea{
+  transition: border-color var(--dur-2) ease, box-shadow var(--dur-2) ease, background-color var(--dur-2) ease;
+}
+input:focus, select:focus, textarea:focus{
+  border-color:#14b8a6 !important; box-shadow: 0 0 0 4px rgba(20,184,166,.14) !important;
+}
+
+/* شريط التحديث: دخول ناعم */
+.mb-update-bar{ animation: mbRise var(--dur-3) var(--ease-out) both; }
+
+/* شريط تقدّم القراءة: توهج خفيف */
+.mb-read-progress-fill{ box-shadow: 0 0 10px rgba(45,212,191,.55); }
+
+/* احترام تقليل الحركة */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration: .001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important; scroll-behavior: auto !important;
+  }
+}
+
+/* v3.6.0 — الزر العائم السريع (FAB) ولوحة التسجيل السريع */
+.mb-fab{
+  position: fixed; inset-inline-end: 16px; bottom: calc(var(--nav-h, 78px) + 18px);
+  z-index: 9000; display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 16px 12px 14px; border-radius: 999px; border: 0;
+  background: linear-gradient(135deg, #0f766e, #14b8a6 55%, #0ea5e9);
+  color: #ecfeff; font-weight: 800; font-size: .95rem; letter-spacing: .01em;
+  box-shadow: 0 14px 30px -10px rgba(13,148,136,.55), inset 0 1px 0 rgba(255,255,255,.28);
+  transition: transform var(--dur-1) var(--ease-spring), box-shadow var(--dur-2) var(--ease-out), filter var(--dur-2) ease;
+}
+.mb-fab:active{ transform: scale(.94); }
+.mb-fab-plus{ font-size: 1.35rem; line-height: 1; font-weight: 900; margin-top: -2px; }
+@media (hover:hover){ .mb-fab:hover{ filter: brightness(1.06); box-shadow: 0 18px 36px -12px rgba(13,148,136,.6); } }
+
+.mb-sheet{
+  position: fixed; inset: 0; z-index: 9500; display: none;
+  background: rgba(6,18,32,.48); backdrop-filter: blur(3px);
+  align-items: flex-end; justify-content: center;
+}
+.mb-sheet.is-open{ display: flex; animation: mbFade var(--dur-2) ease both; }
+@keyframes mbFade{ from{opacity:0} to{opacity:1} }
+.mb-sheet-panel{
+  width: 100%; max-width: 520px; background: var(--card, #fff); color: var(--text, #0f172a);
+  border-radius: 22px 22px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom,0px));
+  box-shadow: 0 -18px 40px -18px rgba(2,6,23,.45);
+  animation: mbSheetUp var(--dur-3) var(--ease-out) both; max-height: 88vh; overflow-y: auto;
+}
+@keyframes mbSheetUp{ from{transform: translateY(22px); opacity:.6} to{transform:none; opacity:1} }
+.mb-sheet-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.mb-sheet-head strong{ font-size: 1rem; }
+.mb-sheet-x{ width: 34px; height: 34px; border-radius: 12px; border: 1px solid var(--border, #e2e8f0); background: transparent; font-size: 1.1rem; color: var(--muted, #64748b); }
+.mb-sheet-tabs{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: rgba(15,118,110,.07); padding: 5px; border-radius: 14px; margin-bottom: 12px; }
+.mb-sheet-tab{ border: 0; background: transparent; padding: 9px 6px; border-radius: 10px; font-weight: 800; font-size: .82rem; color: var(--muted, #64748b); transition: background var(--dur-2) ease, color var(--dur-2) ease, transform var(--dur-1) var(--ease-spring); }
+.mb-sheet-tab.is-active{ background: #fff; color: #0f766e; box-shadow: 0 4px 14px -8px rgba(15,118,110,.6); transform: translateY(-1px); }
+.mb-sheet-body form{ display: grid; gap: 10px; }
+.mb-sheet-body .field{ display: grid; gap: 5px; font-size: .82rem; font-weight: 700; }
+.mb-sheet-body input, .mb-sheet-body select{ padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border, #e2e8f0); background: var(--field, #f8fafc); font-size: .95rem; }
+.mb-sheet-submit{ width: 100%; padding: 13px; border-radius: 14px; border: 0; font-weight: 900; font-size: .95rem; color: #062b26; background: linear-gradient(135deg, #2dd4bf, #14b8a6); box-shadow: 0 10px 24px -12px rgba(13,148,136,.7); }
+.mb-sheet-submit:active{ transform: scale(.985); }
+.mb-sheet-msg{ margin: 4px 0 0; font-size: .82rem; font-weight: 700; min-height: 1.1em; }
+.mb-sheet-msg.ok{ color: #047857; }
+.mb-sheet-msg.bad{ color: #b91c1c; }
+body.mb-sheet-open{ overflow: hidden; }
+html[data-theme="dark"] .mb-sheet-panel{ background:#0f1b2b; color:#e6eef8; }
+html[data-theme="dark"] .mb-sheet-tabs{ background: rgba(20,184,166,.12); }
+html[data-theme="dark"] .mb-sheet-tab.is-active{ background:#14263a; color:#5eead4; }
+html[data-theme="dark"] .mb-sheet-body input, html[data-theme="dark"] .mb-sheet-body select{ background:#14263a; border-color:#22384f; color:#e6eef8; }
+body.mb-sheet-open .mb-fab{ opacity: 0; pointer-events: none; transform: scale(.9); }
+.mb-sheet-panel{ background: #ffffff; }
+html[data-theme="dark"] .mb-sheet-panel{ background: #0f1b2b; }
+
+/* v3.6.1 — تباين أزرار الخزنة والتبويبات في الوضع الليلي */
+html[data-theme="dark"] .btn{ color: #04211c; }
+html[data-theme="dark"] .btn-sec{
+  background: #1b2f3f !important; color: #e6eef8 !important; border-color: #2b4459 !important;
+}
+html[data-theme="dark"] .btn-danger{ background:#3b1414 !important; color:#fecaca !important; }
+/* تبويبات لوحة التسجيل السريع: تباين أعلى */
+.mb-sheet-tab{ color: #475569 !important; }
+.mb-sheet-tab.is-active{ color: #0f766e !important; }
+html[data-theme="dark"] .mb-sheet-tab{ color: #a8bfd6 !important; }
+html[data-theme="dark"] .mb-sheet-tab.is-active{ color: #5eead4 !important; }
+/* v3.6.1b — تغطية أوسع لأزرار الخزنة في الوضع الليلي */
+html[data-theme="dark"] body #vaultCard .btn-sec,
+html[data-theme="dark"] body .card .btn-sec,
+html[data-theme="dark"] body .panel .btn-sec,
+html[data-theme="dark"] body .btn-sec{
+  background:#1b2f3f!important; color:#e6eef8!important; border-color:#2b4459!important;
+}
+html[data-theme="dark"] body #vaultCard .btn:not(.btn-sec){ background:#14b8a6!important; color:#04211c!important; }
+/* v3.6.2 — تثبيت أزرار الخزنة بالمعرّف (أعلى أولوية) */
+html[data-theme="dark"] #recoverBtn{ background:#1b2f3f!important; color:#e6eef8!important; border:1px solid #2b4459!important; }
+html[data-theme="dark"] #unlockBtn{ background:#14b8a6!important; color:#04211c!important; }
+/* v3.6.2 — حقل اختيار الملف في الوضع الليلي (نص أصلي من المتصفح) */
+html[data-theme="dark"] input[type="file"]{ color:#e6eef8 !important; }
+html[data-theme="dark"] input[type="file"]::file-selector-button{
+  background:#22384f; color:#e6eef8; border:1px solid #2b4459; border-radius:8px; padding:6px 10px; margin-inline-end:8px;
 }
