@@ -221,3 +221,10 @@ export async function recoverSession(envelope, recoveryKey, newPassphrase, optio
   const wrapped = await wrapWithPassphrase(rawKey, newPassphrase, options.iterations ?? envelope.iter);
   return sessionFromRawKey({ ...envelope, ...wrapped }, rawKey);
 }
+
+/** فتح جلسة v4 باستخدام مفتاح CryptoKey غير قابل للتصدير محفوظ في جلسة المتصفح. */
+export async function openSessionWithKey(envelope, key) {
+  if (!envelope || envelope.schemaVersion !== 4 || !key) throw new Error('INVALID_SESSION_KEY');
+  const data = safeJsonParse(dec.decode(await open(key, envelope.iv, envelope.ciphertext, aadData)));
+  return { envelope, key, data };
+}

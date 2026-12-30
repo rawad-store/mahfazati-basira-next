@@ -2,6 +2,8 @@
 import {
   CryptoVault,
   IndexedDBVaultStore,
+  IndexedDBSessionCache,
+  createTabSync,
   createAutoLock,
   isBiometricAvailable,
   isBiometricEnabled,
@@ -31,7 +33,11 @@ lockBtn.appendChild(svgIcon('lock', 'svg-icon'));
 renderBottomNav('daily');
 
 const store = new IndexedDBVaultStore();
-const vault = new CryptoVault(store);
+const sessionCache = new IndexedDBSessionCache();
+const vault = new CryptoVault(store, { sessionCache });
+const tabSync = createTabSync({
+  onEvent: (ev) => { if (ev.type === 'vault-locked' && vault.isUnlocked) lockBtn.click(); }
+});
 
 function safeJson(raw) {
   try { return JSON.parse(raw); } catch { return null; }
@@ -190,6 +196,7 @@ document.getElementById('bioUnlockBtn').addEventListener('click', async () => {
 lockBtn.addEventListener('click', async () => {
   autoLock.stop();
   await vault.lock();
+  tabSync.send('vault-locked');
   ['heroSection', 'kpiGrid', 'aiPanel', 'syncPanel'].forEach((id) => clearNode(document.getElementById(id)));
   document.getElementById('dashboard').classList.add('hidden');
   document.getElementById('vaultCard').classList.remove('hidden');
@@ -199,8 +206,26 @@ lockBtn.addEventListener('click', async () => {
   refreshBioUi();
 });
 
-const autoLock = createAutoLock({ onLock: () => lockBtn.click() });
-['pointerdown', 'keydown', 'scroll'].forEach((e) => window.addEventListener(e, () => autoLock.touch(), { passive: true }));
+const autoLock = createAutoLock({ onLock: () => lockBtn.click(), timeoutMs: 15 * 60_000 });
+let _lastSessTouch = 0;
+['pointerdown', 'keydown', 'scroll'].forEach((e) => window.addEventListener(e, () => {
+  autoLock.touch();
+  if (vault.isUnlocked && Date.now() - _lastSessTouch > 60_000) {
+    _lastSessTouch = Date.now();
+    vault.touchSession().catch(() => {});
+  }
+}, { passive: true }));
 document.addEventListener('visibilitychange', () => autoLock.check());
 
 refreshBioUi();
+
+(async () => {
+  try {
+    const restored = await vault.tryRestoreSession();
+    if (restored && restored.data) {
+      autoLock.start();
+      renderDashboard(restored.data);
+      setStatus('تم استئناف جلسة المستشار اليومي تلقائياً.', 'ok');
+    }
+  } catch {}
+})();

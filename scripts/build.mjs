@@ -20,6 +20,12 @@ fs.writeFileSync(
   '<!DOCTYPE html>\n<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=apps/mahfazati/index.html"><title>محفظتي</title></head><body><a href="apps/mahfazati/index.html">محفظتي</a></body></html>\n'
 );
 
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+fs.writeFileSync(
+  path.join(dist, 'packages', 'ui-kit', 'src', 'version.mjs'),
+  `export const APP_VERSION = 'v${pkg.version}';\n`
+);
+
 function walkFiles(dir, baseDir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

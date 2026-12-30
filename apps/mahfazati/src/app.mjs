@@ -2,6 +2,7 @@
 import {
   CryptoVault,
   IndexedDBVaultStore,
+  IndexedDBSessionCache,
   createAutoLock,
   isBiometricAvailable,
   isBiometricEnabled,
@@ -51,7 +52,8 @@ lockBtn.appendChild(svgIcon('lock', 'svg-icon'));
 renderBottomNav('mahfazati');
 
 const store = new IndexedDBVaultStore();
-const vault = new CryptoVault(store);
+const sessionCache = new IndexedDBSessionCache();
+const vault = new CryptoVault(store, { sessionCache });
 const lockout = new LockoutGuard(store);
 
 // مزامنة بين التبويبات: الرسالة تقول «تغيّر شيء» فقط، والتبويب الآخر يعيد القراءة.
@@ -722,8 +724,26 @@ document.getElementById('recoverBtn').addEventListener('click', async () => {
   }
 });
 
-const autoLock = createAutoLock({ onLock: () => lockBtn.click() });
-['pointerdown', 'keydown', 'scroll'].forEach((e) => window.addEventListener(e, () => autoLock.touch(), { passive: true }));
+const autoLock = createAutoLock({ onLock: () => lockBtn.click(), timeoutMs: 15 * 60_000 });
+let _lastSessTouch = 0;
+['pointerdown', 'keydown', 'scroll'].forEach((e) => window.addEventListener(e, () => {
+  autoLock.touch();
+  if (vault.isUnlocked && Date.now() - _lastSessTouch > 60_000) {
+    _lastSessTouch = Date.now();
+    vault.touchSession().catch(() => {});
+  }
+}, { passive: true }));
 document.addEventListener('visibilitychange', () => autoLock.check());
 
 refreshBioUi();
+
+(async () => {
+  try {
+    const restored = await vault.tryRestoreSession();
+    if (restored && restored.data) {
+      autoLock.start();
+      renderDashboard(restored.data);
+      setStatus('تم استئناف الجلسة المفتوحة تلقائياً.', 'ok');
+    }
+  } catch {}
+})();

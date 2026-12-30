@@ -1281,3 +1281,153 @@ input[type="range"].sim-slider::-moz-range-thumb {
 @media(prefers-reduced-motion:reduce){
   .mb-read-progress-fill,.mb-scroll-top,.mb-ring-prog,.mb-toast,.mb-jump-pill,.mb-spark-dot{transition:none!important}
 }
+
+/* =====================================================================
+   v3.4.0 Mobile Fintech Visual Polish & Update/Session UI
+   ===================================================================== */
+html, body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shell {
+  padding-bottom: 112px !important;
+}
+
+/* Fix scroll-to-top button overlap on section headings */
+.mb-scroll-top {
+  width: 40px !important;
+  height: 40px !important;
+  inset-inline-start: 12px !important;
+  bottom: 92px !important;
+  opacity: 0;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2) !important;
+}
+.mb-scroll-top.is-shown {
+  opacity: 0.92 !important;
+}
+
+/* Refined Hero Card (modern radial glow + crisp glass rim) */
+.hero-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 18px 40px -16px rgba(15, 23, 42, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+.hero-card-slate {
+  background:
+    radial-gradient(120% 90% at 15% 10%, rgba(20, 184, 166, 0.34), transparent 55%),
+    radial-gradient(90% 80% at 90% 95%, rgba(16, 185, 129, 0.22), transparent 55%),
+    linear-gradient(140deg, #0b1623 0%, #0f3d3a 55%, #0f5f58 100%) !important;
+}
+.hero-value {
+  letter-spacing: -0.025em;
+}
+
+/* Elevated Hub Launcher Cards */
+.launcher-grid {
+  gap: 12px !important;
+}
+.launcher-card {
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.08) !important;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+}
+.launcher-card:active {
+  transform: scale(0.985) !important;
+}
+.launcher-icon {
+  box-shadow: 0 8px 18px -6px rgba(15, 118, 110, 0.35);
+}
+
+/* Sleek Floating Bottom Navigation Pill */
+.bottom-nav,
+.mb-bottom-nav,
+nav[aria-label="التنقل الرئيسي"] {
+  backdrop-filter: blur(20px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.4) !important;
+  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+/* Tighter, cleaner entry/accordion buttons in Mahfazati */
+#entryPanel button,
+#entryPanel summary,
+.entry-toggle {
+  border-radius: 14px !important;
+  transition: background-color 0.15s ease, transform 0.12s ease !important;
+}
+#entryPanel button:active,
+#entryPanel summary:active {
+  transform: scale(0.99);
+}
+
+/* Visible Version Pill */
+.mb-ver-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em;
+  direction: ltr;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #ecfdf5 !important;
+}
+
+/* Floating PWA Update Ready Bar */
+.mb-update-bar {
+  position: fixed;
+  inset-inline: 14px;
+  bottom: 88px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(11, 22, 35, 0.94);
+  color: #f8fafc;
+  border: 1px solid rgba(20, 184, 166, 0.45);
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.38);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.mb-update-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mb-update-btn {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 11px;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: #14b8a6;
+  color: #042f2e;
+  cursor: pointer;
+}
+.mb-update-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.mb-top-ver {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  direction: ltr;
+  color: var(--text-muted);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}

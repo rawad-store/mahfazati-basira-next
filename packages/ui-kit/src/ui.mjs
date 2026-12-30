@@ -1,3 +1,4 @@
+import { APP_VERSION } from './version.mjs';
 // Pure DOM & SVG UI Kit for Mahfazati & Basira (v2.9.0)
 // Strict CSP safe: zero innerHTML, zero inline style attributes, zero eval.
 
@@ -151,6 +152,17 @@ export function renderBottomNav(activeKey) {
   }
   nav.appendChild(inner);
   document.body.appendChild(nav);
+
+  // Subtle consistent version pill in every app topbar (skip hub which renders it in the hero card)
+  if (activeKey !== 'hub') {
+    const actions = document.querySelector('.topbar-actions');
+    if (actions && !document.getElementById('mbTopVerPill')) {
+      const vp = el('span', 'mb-top-ver', APP_VERSION);
+      vp.id = 'mbTopVerPill';
+      vp.title = 'إصدار التطبيق الحالي';
+      actions.prepend(vp);
+    }
+  }
 }
 
 const CHART_PALETTE = ['#0f766e', '#d97706', '#2563eb', '#7c3aed', '#059669', '#db2777', '#0891b2', '#64748b'];

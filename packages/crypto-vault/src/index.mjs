@@ -1,4 +1,6 @@
-import { decryptEnvelope, safeJsonParse, createSession, openSession, recoverSession, resealData } from './crypto.mjs';
+import { decryptEnvelope, safeJsonParse, createSession, openSession, openSessionWithKey, recoverSession, resealData } from './crypto.mjs';
+import { DEFAULT_SESSION_TTL_MS } from './session-cache.mjs';
+export { IndexedDBSessionCache, MemorySessionCache, DEFAULT_SESSION_TTL_MS } from './session-cache.mjs';
 export { createAutoLock } from './auto-lock.mjs';
 export { LockoutGuard, delayForFailures, formatWait, LOCKOUT_DEFAULTS } from './lockout.mjs';
 export { createTabSync } from './tab-sync.mjs';
@@ -31,13 +33,17 @@ export class MemoryVaultStore {
  */
 export class CryptoVault {
   #store;
+  #sessionCache;
+  #sessionTtlMs;
   #vaultKey = 'mb_vault_envelope_v3';
   #unlockedData = null;
   #session = null;
   #lockCorrupted = false;
 
-  constructor(store = new MemoryVaultStore()) {
+  constructor(store = new MemoryVaultStore(), opts = {}) {
     this.#store = store;
+    this.#sessionCache = opts.sessionCache || null;
+    this.#sessionTtlMs = Number.isFinite(opts.sessionTtlMs) && opts.sessionTtlMs > 0 ? opts.sessionTtlMs : DEFAULT_SESSION_TTL_MS;
   }
 
   get isUnlocked() { return this.#unlockedData !== null; }
@@ -51,12 +57,44 @@ export class CryptoVault {
   async lock() {
     this.#unlockedData = null;
     this.#session = null;
+    if (this.#sessionCache) { try { await this.#sessionCache.clear(); } catch {} }
   }
 
   #remember(session, data) {
     this.#session = { envelope: session.envelope, key: session.key };
     this.#lockCorrupted = false;
     this.#unlockedData = structuredClone(data);
+    if (this.#sessionCache && session.envelope?.schemaVersion === 4 && session.envelope.wrappedKey && session.key) {
+      Promise.resolve(this.#sessionCache.set({
+        wrappedKey: session.envelope.wrappedKey,
+        key: session.key,
+        expiresAt: Date.now() + this.#sessionTtlMs
+      })).catch(() => {});
+    }
+  }
+
+  /** يحاول استعادة جلسة مفتوحة بعد التحديث أو التنقل بين الصفحات دون كلمة مرور. */
+  async tryRestoreSession() {
+    if (!this.#sessionCache) return null;
+    try {
+      const cached = await this.#sessionCache.get();
+      if (!cached || !cached.key || !cached.wrappedKey) return null;
+      if (!Number.isFinite(cached.expiresAt) || cached.expiresAt <= Date.now()) {
+        await this.#sessionCache.clear();
+        return null;
+      }
+      const envelope = await this.#readEnvelope();
+      if (envelope.schemaVersion !== 4 || envelope.wrappedKey !== cached.wrappedKey) {
+        await this.#sessionCache.clear();
+        return null;
+      }
+      const session = await openSessionWithKey(envelope, cached.key);
+      this.#remember(session, session.data);
+      return { data: structuredClone(session.data) };
+    } catch {
+      try { await this.#sessionCache.clear(); } catch {}
+      return null;
+    }
   }
 
   async #readEnvelope() {
@@ -139,6 +177,21 @@ export class CryptoVault {
     await this.#store.set(this.#vaultKey, raw);
     await this.lock();
     return data;
+  }
+
+  /** يجدّد مهلة الجلسة المفتوحة عند تفاعل المستخدم النشط دون إعادة فك التشفير. */
+  async touchSession() {
+    if (!this.#sessionCache || !this.#session || !this.#session.envelope?.wrappedKey || !this.#session.key) return false;
+    try {
+      await this.#sessionCache.set({
+        wrappedKey: this.#session.envelope.wrappedKey,
+        key: this.#session.key,
+        expiresAt: Date.now() + this.#sessionTtlMs
+      });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   readUnlocked() {
