@@ -1,6 +1,7 @@
 // زر عائم سريع: تسجيل دخل / مصروف / عملية في ثوانٍ — يمرّر التغيير عبر applyChange نفسه
 // (نفس مسار الحفظ المشفّر + تحديث الزكاة + مزامنة بصيرة)، بدون innerHTML.
 import { TX_KINDS, setCash, addTransaction } from '../../../packages/core-ledger/src/index.mjs';
+import { svgIcon } from '../../../packages/ui-kit/src/ui.mjs';
 
 function h(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -26,6 +27,7 @@ export function mountQuickAdd({ getWlt, apply }) {
   const close = () => { overlay.classList.remove('is-open'); document.body.classList.remove('mb-sheet-open'); };
 
   const feedback = h('p', { className: 'mb-sheet-msg', role: 'status' });
+  const setOk = (text) => { feedback.replaceChildren(document.createTextNode(text), svgIcon('check', 'svg-icon msg-ico')); };
 
   function build() {
     const wlt = getWlt() || {};
@@ -37,8 +39,9 @@ export function mountQuickAdd({ getWlt, apply }) {
     const tabs = h('div', { className: 'mb-sheet-tabs', role: 'tablist' });
     const body = h('div', { className: 'mb-sheet-body' });
 
-    const mkTab = (key, label, buildForm) => {
-      const b = h('button', { type: 'button', className: 'mb-sheet-tab', 'data-tab': key, role: 'tab' }, label);
+    const mkTab = (key, icon, label, buildForm) => {
+      const b = h('button', { type: 'button', className: 'mb-sheet-tab', 'data-tab': key, role: 'tab' });
+      b.append(svgIcon(icon, 'svg-icon tab-ico'), h('span', {}, label));
       b.addEventListener('click', () => {
         tabs.querySelectorAll('.mb-sheet-tab').forEach((x) => x.classList.remove('is-active'));
         b.classList.add('is-active');
@@ -68,7 +71,7 @@ export function mountQuickAdd({ getWlt, apply }) {
             next.tx = [...(next.tx || []), ['Income', todayStr(), label ? `دخل: ${label}` : 'دخل', 0, 0, v]];
             return next;
           });
-          feedback.textContent = `تم تسجيل دخل ${v.toLocaleString('ar-EG')} ج.م ✔`;
+          setOk(`تم تسجيل دخل ${v.toLocaleString('ar-EG')} ج.م`);
           feedback.className = 'mb-sheet-msg ok';
           amt.value = '';
           setTimeout(close, 900);
@@ -101,7 +104,7 @@ export function mountQuickAdd({ getWlt, apply }) {
             next.tx = [...(next.tx || []), ['Expense', todayStr(), label ? `مصروف: ${label}` : 'مصروف', 0, 0, -v]];
             return next;
           });
-          feedback.textContent = `تم تسجيل مصروف ${v.toLocaleString('ar-EG')} ج.م ✔`;
+          setOk(`تم تسجيل مصروف ${v.toLocaleString('ar-EG')} ج.م`);
           feedback.className = 'mb-sheet-msg ok';
           amt.value = '';
           setTimeout(close, 900);
@@ -129,7 +132,7 @@ export function mountQuickAdd({ getWlt, apply }) {
         btn.disabled = true;
         try {
           await apply((w) => addTransaction(w, { kind: kind.value, date: date.value, grams: grams.value, amount: amt.value, note: note.value }), { kind: kind.value, amount: amt.value });
-          feedback.textContent = 'تم تسجيل العملية ✔';
+          setOk('تم تسجيل العملية');
           feedback.className = 'mb-sheet-msg ok';
           setTimeout(close, 900);
         } catch (err) {
@@ -140,7 +143,7 @@ export function mountQuickAdd({ getWlt, apply }) {
       return f;
     };
 
-    tabs.append(mkTab('income', '💵 دخل', incomeForm), mkTab('expense', '💸 مصروف', expenseForm), mkTab('tx', '📈 عملية', txForm));
+    tabs.append(mkTab('income', 'in', 'دخل', incomeForm), mkTab('expense', 'out', 'مصروف', expenseForm), mkTab('tx', 'chart', 'عملية', txForm));
     const head = h('div', { className: 'mb-sheet-head' },
       h('strong', {}, 'تسجيل سريع'),
       h('button', { type: 'button', className: 'mb-sheet-x', 'aria-label': 'إغلاق' }, '×'));

@@ -25,7 +25,14 @@ import {
   OZ_TO_GRAMS,
   reconcileMahfazatiBasira,
   auditFlowsQuality,
-  auditHistoricalBarsQuality
+  auditHistoricalBarsQuality,
+  computeWealth,
+  stressInputs,
+  stressImpact,
+  STRESS_SCENARIOS,
+  xirrStocks,
+  xirrGold,
+  xirrCrypto
 } from '../../../packages/core-ledger/src/index.mjs';
 import { fetchFxAndGold } from '../../../packages/market-data/src/index.mjs';
 import {
@@ -42,6 +49,7 @@ import {
   renderProgressRing
 } from '../../../packages/ui-kit/src/ui.mjs';
 import { renderEntry } from './entry.mjs';
+import { mountCashTools } from './cash-tools.mjs';
 import { mountQuickAdd } from './quick-add.mjs';
 
 initTheme();
@@ -343,12 +351,16 @@ function renderDashboard(vaultPayload) {
   const kpiGrid = document.getElementById('kpiGrid');
   const reconPanel = document.getElementById('reconPanel');
   const qualityPanel = document.getElementById('qualityPanel');
+  const xirrPanel = document.getElementById('xirrPanel');
+  const stressPanel = document.getElementById('stressPanel');
 
   clearNode(heroSection);
   clearNode(chartsSection);
   clearNode(kpiGrid);
   clearNode(reconPanel);
   clearNode(qualityPanel);
+  if (xirrPanel) clearNode(xirrPanel);
+  if (stressPanel) clearNode(stressPanel);
   document.querySelectorAll('.mb-sim-panel').forEach((n) => n.remove());
 
   const oz = Number(wlt.oz || 0);
@@ -531,6 +543,77 @@ function renderDashboard(vaultPayload) {
     reconPanel.appendChild(row);
   });
 
+  // --- XIRR Card (العائد المرجّح بالمال) ---
+  if (xirrPanel) {
+    const wealthNow = computeWealth(wlt, today);
+    const st = xirrStocks(wlt, today);
+    const gd = xirrGold(wlt, today, wealthNow.assets.gold);
+    const cr = xirrCrypto(wlt, today, wealthNow.assets.crypto / (Number(wlt.usd) || 1) * (Number(wlt.usd) || 1));
+    const pct = (v) => (Number.isFinite(v) ? `${(v * 100).toFixed(1)}%` : '—');
+    xirrPanel.appendChild(el('h2', '', 'العائد المرجّح بالمال (XIRR)'));
+    const rows = [
+      ['البورصة', st],
+      ['الذهب', gd],
+      ['الكريبتو (بالدولار)', cr]
+    ];
+    rows.forEach(([label, res]) => {
+      const row = el('div', 'row');
+      row.append(
+        el('span', '', label),
+        el('span', `row-val ${Number.isFinite(res.value) ? (res.value >= 0 ? 'ok' : 'bad') : ''}`, Number.isFinite(res.value) ? `${pct(res.value)}${res.from ? ` · منذ ${res.from}` : ''}` : '—')
+      );
+      xirrPanel.appendChild(row);
+    });
+    xirrPanel.appendChild(el('p', 'hint', 'يُحسب فقط عند وجود ضخّ مال وعائد ومدى 180 يومًا على الأقل.'));
+  }
+
+  // --- Stress Tests Card (اختبارات الضغط) ---
+  if (stressPanel) {
+    const inputs = stressInputs(wlt, today);
+    const pctTxt = (v) => (Number.isFinite(v) ? `${(v * 100).toFixed(1)}%` : '—');
+    const egp = (v) => fmt(Math.round(v), 0);
+    const sh2 = el('h2', '', 'اختبارات الضغط');
+    sh2.appendChild(el('span', 'pill', 'بالجنيه'));
+    stressPanel.appendChild(sh2);
+    STRESS_SCENARIOS.forEach((sc) => {
+      const r = stressImpact(inputs, sc.shock);
+      const row = el('div', 'row');
+      const val = el('span', `row-val ${r.tot < 0 ? 'bad' : 'ok'}`, `${egp(r.tot)} · ${pctTxt(r.pct)}`);
+      val.setAttribute('dir', 'ltr');
+      row.append(el('span', '', sc.label), val);
+      stressPanel.appendChild(row);
+    });
+
+    const customTitle = el('h3', '', 'سيناريو مخصّص (%)');
+    stressPanel.appendChild(customTitle);
+    const grid = el('div', 'sx-grid');
+    const fields = [
+      ['g', 'الذهب عالميًا %'],
+      ['s', 'الأسهم %'],
+      ['c', 'الكريبتو %'],
+      ['u', 'الدولار مقابل الجنيه %']
+    ];
+    const out = el('div', 'row sx-out');
+    const state = { g: 0, s: 0, c: 0, u: 0 };
+    const refresh = () => {
+      const r = stressImpact(inputs, state);
+      clearNode(out);
+      const oval = el('span', `row-val ${r.tot < 0 ? 'bad' : 'ok'}`, `${egp(r.tot)} · ${pctTxt(r.pct)}`);
+      oval.setAttribute('dir', 'ltr');
+      out.append(el('span', '', 'الأثر الكلي'), oval);
+    };
+    fields.forEach(([key, label]) => {
+      const inp = el('input', { type: 'number', step: 'any', inputMode: 'decimal', value: '0', 'aria-label': label });
+      inp.addEventListener('input', () => { state[key] = Number(inp.value) || 0; refresh(); });
+      const wrap = el('label', 'sx-field');
+      wrap.append(el('span', '', label), inp);
+      grid.appendChild(wrap);
+    });
+    stressPanel.append(grid, out);
+    refresh();
+    stressPanel.appendChild(el('p', 'hint', 'النموذج: الذهب والكريبتو والنقد الأجنبي تتأثر بالدولار والسعر العالمي معًا؛ الأسهم بتغيّرها فقط؛ الشهادة والعقار والنقد بالجنيه بلا تغيير. ليست توقعًا.'));
+  }
+
   // --- Data Quality Card ---
   const flowReport = auditFlowsQuality(basira.flows || []);
   const histReport = auditHistoricalBarsQuality(hist, wlt.egx?.q || {});
@@ -557,6 +640,7 @@ function renderDashboard(vaultPayload) {
   state = { payload: vaultPayload, previous: state.previous, sessionPass: state.sessionPass };
   renderEntry(document.getElementById('entryPanel'), wlt, today, applyChange);
   mountQuickAdd({ getWlt: () => safeJson(state.payload?.data?.wlt1), apply: applyChange });
+  mountCashTools({ host: document.getElementById('cashToolsPanel'), getWlt: () => safeJson(state.payload?.data?.wlt1), apply: applyChange, getToday: localToday });
   renderSecurityPanel();
 }
 
@@ -651,7 +735,7 @@ lockBtn.addEventListener('click', async () => {
   await vault.lock();
   tabSync.send('vault-locked');
   document.querySelectorAll('.mb-sim-panel').forEach((n) => n.remove());
-  ['heroSection', 'chartsSection', 'kpiGrid', 'reconPanel', 'qualityPanel', 'securityPanel'].forEach((id) => clearNode(document.getElementById(id)));
+  ['heroSection', 'chartsSection', 'kpiGrid', 'reconPanel', 'qualityPanel', 'xirrPanel', 'stressPanel', 'securityPanel'].forEach((id) => clearNode(document.getElementById(id)));
   document.getElementById('dashboard').classList.add('hidden');
   document.getElementById('vaultCard').classList.remove('hidden');
   lockBtn.classList.add('hidden');

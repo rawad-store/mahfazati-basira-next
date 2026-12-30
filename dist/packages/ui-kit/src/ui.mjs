@@ -78,7 +78,11 @@ const ICON_PATHS = {
   download: ['M12 4v11', 'M7 10l5 5 5-5', 'M4 20h16'],
   undo: ['M9 14L4 9l5-5', 'M4 9h10a5 5 0 0 1 0 10h-2'],
   sun: ['M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 2v2', 'M12 20v2', 'M4.9 4.9l1.4 1.4', 'M17.7 17.7l1.4 1.4', 'M2 12h2', 'M20 12h2', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4'],
-  moon: ['M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z']
+  moon: ['M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z'],
+  in: ['M12 4v11', 'M7 10l5 5 5-5', 'M4 20h16'],
+  out: ['M12 20V9', 'M7 14l5-5 5 5', 'M4 4h16'],
+  check: ['M20 6L9 17l-5-5'],
+  printer: ['M7 8V4h10v4', 'M6 8h12a2 2 0 0 1 2 2v6h-4v4H8v-4H4v-6a2 2 0 0 1 2-2z']
 };
 
 export function svgIcon(name, className = 'svg-icon') {
@@ -329,7 +333,9 @@ export function renderBarMeter({ percent, capPercent = 30 }) {
     'stroke-width': '1.2'
   }));
 
-  row.append(svg, el('span', 'meter-lbl', `${pct.toFixed(1)}%${over ? ' ⚠' : ''}`));
+  const lbl = el('span', 'meter-lbl', `${pct.toFixed(1)}%`);
+  if (over) { lbl.setAttribute('aria-label', 'تجاوز الحد'); lbl.classList.add('over'); }
+  row.append(svg, lbl);
   return row;
 }
 
@@ -567,7 +573,8 @@ export function renderInteractiveTable({ title = '', columns = [], rows = [], se
   };
 
   if (exportName) {
-    const csvBtn = el('button', 'btn btn-sec mb-itbl-exp', '⬇ CSV');
+    const csvBtn = el('button', 'btn btn-sec mb-itbl-exp', 'CSV');
+    csvBtn.prepend(svgIcon('download', 'svg-icon btn-ico'));
     csvBtn.type = 'button';
     csvBtn.addEventListener('click', () => {
       const esc = (v) => {

@@ -13,3 +13,7 @@ export * from './zakat-base.mjs';
 export * from './wealth.mjs';
 export * from './mutations.mjs';
 export * from './holdings.mjs';
+export * from './xirr.mjs';
+export * from './stress.mjs';
+export * from './transfers.mjs';
+export * from './quarters.mjs';

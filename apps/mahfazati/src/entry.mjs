@@ -3,6 +3,7 @@ import {
   TX_KINDS, BALANCE_FIELDS, PROPERTY_INTENTS, addTransaction, setBalances, setCash,
   addProperty, updateProperty, payZakat, undoZakatPayment, zakatFromWallet, updateTransaction, deleteTransaction, addDebt, removeDebt, exportTransactionsCsv, addJournalEntry, removeJournalEntry
 } from '../../../packages/core-ledger/src/index.mjs';
+import { svgIcon } from '../../../packages/ui-kit/src/ui.mjs';
 
 function h(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -138,7 +139,8 @@ export function renderEntry(root, wlt, today, apply) {
   const txWrap = h('div', { className: 'sub' });
 
   const searchInp = input('search', { placeholder: 'ابحث في الوصف أو التاريخ أو النوع...' });
-  const exportCsvBtn = h('button', { type: 'button', className: 'btn btn-sec' }, '⬇ تصدير CSV (محلي)');
+  const exportCsvBtn = h('button', { type: 'button', className: 'btn btn-sec' }, 'تصدير CSV (محلي)');
+  exportCsvBtn.prepend(svgIcon('download', 'svg-icon btn-ico'));
   exportCsvBtn.addEventListener('click', () => {
     const csv = exportTransactionsCsv(wlt);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -148,7 +150,7 @@ export function renderEntry(root, wlt, today, apply) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  const printBtn = h('button', { type: 'button', className: 'btn btn-sec' }, '🖨 طباعة / PDF');
+  const printBtn = (() => { const b = h('button', { type: 'button', className: 'btn btn-sec' }, 'طباعة / PDF'); b.prepend(svgIcon('printer', 'svg-icon btn-ico')); return b; })();
   printBtn.addEventListener('click', () => window.print());
   txWrap.append(h('div', { className: 'row' }, searchInp, exportCsvBtn, printBtn));
 

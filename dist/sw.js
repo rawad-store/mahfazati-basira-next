@@ -1,5 +1,5 @@
 // يُنسخ إلى dist/sw.js عبر scripts/build.mjs. يخزن ملفات التطبيق فقط، لا بياناتك.
-const CACHE = 'mb-c59230507d18';
+const CACHE = 'mb-50ba0600922f';
 const FILES = [
  "./apps/basira/index.html",
  "./apps/basira/src/app.mjs",
@@ -13,6 +13,7 @@ const FILES = [
  "./apps/hub/src/styles.css",
  "./apps/mahfazati/index.html",
  "./apps/mahfazati/src/app.mjs",
+ "./apps/mahfazati/src/cash-tools.mjs",
  "./apps/mahfazati/src/entry.mjs",
  "./apps/mahfazati/src/quick-add.mjs",
  "./apps/mahfazati/src/styles.css",
@@ -29,11 +30,15 @@ const FILES = [
  "./packages/core-ledger/src/index.mjs",
  "./packages/core-ledger/src/legacy-crypto.mjs",
  "./packages/core-ledger/src/mutations.mjs",
+ "./packages/core-ledger/src/quarters.mjs",
  "./packages/core-ledger/src/real-return.mjs",
  "./packages/core-ledger/src/reconciliation.mjs",
+ "./packages/core-ledger/src/stress.mjs",
  "./packages/core-ledger/src/structural-validation.mjs",
+ "./packages/core-ledger/src/transfers.mjs",
  "./packages/core-ledger/src/v555-importer.mjs",
  "./packages/core-ledger/src/wealth.mjs",
+ "./packages/core-ledger/src/xirr.mjs",
  "./packages/core-ledger/src/zakat-base.mjs",
  "./packages/core-ledger/src/zakat.mjs",
  "./packages/crypto-vault/src/auto-lock.mjs",

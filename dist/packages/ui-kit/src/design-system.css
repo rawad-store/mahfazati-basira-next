@@ -1602,3 +1602,34 @@ html[data-theme="dark"] input[type="file"]{ color:#e6eef8 !important; }
 html[data-theme="dark"] input[type="file"]::file-selector-button{
   background:#22384f; color:#e6eef8; border:1px solid #2b4459; border-radius:8px; padding:6px 10px; margin-inline-end:8px;
 }
+/* v3.6.3 — أيقونات SVG بدل الإيموجي في لوحة التسجيل السريع (بعض أجهزة أندرويد لا تعرض الإيموجي) */
+.mb-sheet-tab{ display:inline-flex; align-items:center; gap:6px; justify-content:center; }
+.mb-sheet-tab .tab-ico{ width:16px; height:16px; flex:0 0 auto; }
+.mb-sheet-msg{ display:inline-flex; align-items:center; gap:6px; }
+.mb-sheet-msg .msg-ico{ width:15px; height:15px; flex:0 0 auto; }
+.btn .btn-ico{ width:15px; height:15px; vertical-align:-2px; margin-inline-end:5px; }
+/* v3.6.5 — سيناريو الضغط المخصّص */
+.sx-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0; }
+.sx-field{ display:flex; flex-direction:column; gap:4px; font-size:.78rem; font-weight:700; color:var(--muted,#5c7570); }
+.sx-field input{ padding:8px 10px; border:1px solid var(--line,#dfe7e4); border-radius:10px; font:inherit; font-size:.9rem; background:var(--card,#fff); color:inherit; }
+.sx-out{ margin-top:6px; }
+.sx-field{ min-width:0; }
+.sx-field input{ width:100%; min-width:0; }
+#stressPanel .row-val{ white-space:nowrap; }
+#stressPanel .row{ gap:10px; }
+#stressPanel .row > span:first-child{ flex:1 1 auto; min-width:0; }
+/* v3.6.6 — أدوات النقد */
+#cashToolsPanel h3{ margin:14px 0 6px; font-size:.92rem; font-weight:800; }
+#cashToolsPanel h2{ margin-bottom:4px; }
+#cashToolsPanel .row{ gap:10px; align-items:center; }
+#cashToolsPanel .row > span:first-child{ flex:1 1 auto; min-width:0; }
+#cashToolsPanel .row select,
+#cashToolsPanel .row input{ flex:0 1 58%; max-width:58%; min-width:0; }
+#cashToolsPanel > input[type="text"]{ width:100%; margin:2px 0 8px; }
+#cashToolsPanel .btn{ margin:4px 0; }
+#cashToolsPanel .ct-msg{ margin:0; min-height:0; font-size:.82rem; font-weight:700; }
+#cashToolsPanel .ct-msg:empty{ display:none; }
+#cashToolsPanel .row{ justify-content:space-between; }
+#cashToolsPanel .row select,
+#cashToolsPanel .row input{ flex:0 0 46%; max-width:46%; }
+#cashToolsPanel .row > span:first-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
