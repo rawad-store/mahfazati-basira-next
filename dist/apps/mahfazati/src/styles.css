@@ -1,0 +1,106 @@
+:root {
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --fg: #0f172a;
+  --muted: #475569;
+  --accent: #0f766e;
+  --border: #e2e8f0;
+  --ok: #15803d;
+  --bad: #b91c1c;
+  --warn: #b45309;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.5;
+}
+.shell { max-width: 960px; margin: 0 auto; padding: 20px 16px 40px; }
+.hdr h1 { margin: 0 0 6px; font-size: 1.6rem; color: var(--accent); }
+.sub { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.panel h2 { margin: 0 0 12px; font-size: 1.05rem; }
+.row-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mt { margin-top: 12px; }
+.lbl { font-size: 0.88rem; color: var(--muted); }
+input[type="password"] {
+  flex: 1 1 220px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+.btn {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-sec { background: #334155; }
+.status { margin: 10px 0 0; font-size: 0.88rem; color: var(--muted); min-height: 1.2em; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--bad); }
+.hidden { display: none; }
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.kpi {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.kpi-lbl { font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+.kpi-val { font-size: 1.25rem; font-weight: 700; color: var(--fg); }
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.92rem;
+}
+.row:last-child { border-bottom: none; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.warn { color: var(--warn); font-weight: 600; }
+
+.nav { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.nav a { text-decoration: none; color: #0f766e; font-weight: 600; font-size: 0.88rem; padding: 4px 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
+
+.mono { font-family: monospace; direction: ltr; overflow-wrap: anywhere; user-select: all; }
+.field { display: grid; gap: 4px; margin: 8px 0; }
+.field[hidden] { display: none; }
+.field input, .field select { font: inherit; padding: 8px; width: 100%; box-sizing: border-box; }
+summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+
+/* v3.6.2 — الوضع الليلي: زر «استرداد» داخل بطاقة الخزنة (أولوية عالية داخل ملف التطبيق) */
+html[data-theme="dark"] #vaultCard #recoverBtn,
+html[data-theme="dark"] #vaultCard .btn-sec {
+  background: #1b2f3f !important;
+  background-color: #1b2f3f !important;
+  color: #e6eef8 !important;
+  border: 1px solid #2b4459 !important;
+}
+html[data-theme="dark"] #vaultCard #recoverBtn:hover,
+html[data-theme="dark"] #vaultCard .btn-sec:hover {
+  background: #23405a !important;
+  background-color: #23405a !important;
+  color: #f2f7fd !important;
+}

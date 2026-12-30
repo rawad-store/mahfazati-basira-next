@@ -89,3 +89,18 @@ input[type="password"] {
 .field[hidden] { display: none; }
 .field input, .field select { font: inherit; padding: 8px; width: 100%; box-sizing: border-box; }
 summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+
+/* v3.6.2 — الوضع الليلي: زر «استرداد» داخل بطاقة الخزنة (أولوية عالية داخل ملف التطبيق) */
+html[data-theme="dark"] #vaultCard #recoverBtn,
+html[data-theme="dark"] #vaultCard .btn-sec {
+  background: #1b2f3f !important;
+  background-color: #1b2f3f !important;
+  color: #e6eef8 !important;
+  border: 1px solid #2b4459 !important;
+}
+html[data-theme="dark"] #vaultCard #recoverBtn:hover,
+html[data-theme="dark"] #vaultCard .btn-sec:hover {
+  background: #23405a !important;
+  background-color: #23405a !important;
+  color: #f2f7fd !important;
+}

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
+  <title>المستشار اليومي — محفظتي وبصيرة</title>
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="apple-touch-icon" href="../../icon-192.png">
+  <link rel="stylesheet" href="../../packages/ui-kit/src/design-system.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark" id="brandIcon"></div>
+        <div class="topbar-title-wrap">
+          <h1 class="topbar-title">المستشار اليومي</h1>
+          <p class="topbar-sub">توصيات الذكاء الاصطناعي ومراقبة المزامنة</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="themeBtn" type="button" class="icon-btn" aria-label="تبديل المظهر"></button>
+        <button id="lockBtn" type="button" class="icon-btn hidden" aria-label="قفل الخزنة" title="قفل الخزنة"></button>
+      </div>
+    </header>
+
+    <section id="vaultCard" class="vault-card" aria-label="فتح الخزنة">
+      <div class="vault-header">
+        <div class="vault-icon" id="vaultIcon"></div>
+        <div>
+          <h2 class="vault-title">فتح المستشار اليومي</h2>
+          <p class="vault-desc">عرض آمن لملخصات الذكاء الاصطناعي وحالة البيانات</p>
+        </div>
+      </div>
+
+      <button id="bioUnlockBtn" type="button" class="bio-cta hidden">فتح بالبصمة</button>
+
+      <div class="row-form">
+        <input id="passInput" type="password" placeholder="كلمة مرور الخزنة" autocomplete="off">
+        <button id="unlockBtn" type="button" class="btn">فتح الخزنة</button>
+      </div>
+      <p id="statusMsg" class="status" role="status"></p>
+    </section>
+
+    <section id="dashboard" class="hidden" aria-label="لوحة اليومي">
+      <section id="heroSection"></section>
+      <p id="dashStatusMsg" class="status" role="status"></p>
+      <section id="kpiGrid" class="kpis"></section>
+      <section id="aiPanel" class="panel"></section>
+      <section id="syncPanel" class="panel"></section>
+    </section>
+  </main>
+  <script type="module" src="./src/app.mjs"></script>
+  <script type="module" src="../../register-sw.mjs"></script>
+</body>
+</html>

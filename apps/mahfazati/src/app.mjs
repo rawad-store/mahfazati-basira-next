@@ -42,6 +42,7 @@ import {
   renderProgressRing
 } from '../../../packages/ui-kit/src/ui.mjs';
 import { renderEntry } from './entry.mjs';
+import { mountQuickAdd } from './quick-add.mjs';
 
 initTheme();
 attachThemeToggle(document.getElementById('themeBtn'));
@@ -555,6 +556,7 @@ function renderDashboard(vaultPayload) {
 
   state = { payload: vaultPayload, previous: state.previous, sessionPass: state.sessionPass };
   renderEntry(document.getElementById('entryPanel'), wlt, today, applyChange);
+  mountQuickAdd({ getWlt: () => safeJson(state.payload?.data?.wlt1), apply: applyChange });
   renderSecurityPanel();
 }
 

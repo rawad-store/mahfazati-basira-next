@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
+  <title>بوابة الثروة — محفظتي وبصيرة</title>
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="apple-touch-icon" href="../../icon-192.png">
+  <link rel="stylesheet" href="../../packages/ui-kit/src/design-system.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark" id="brandIcon"></div>
+        <div class="topbar-title-wrap">
+          <h1 class="topbar-title">بوابة الثروة</h1>
+          <p class="topbar-sub">إدارة شخصية آمنة على جهازك</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="themeBtn" type="button" class="icon-btn" aria-label="تبديل المظهر"></button>
+      </div>
+    </header>
+
+    <section id="hubHero" class="hero-card hero-card-slate" aria-label="ترحيب">
+      <div class="hero-top">
+        <span class="hero-label">مركز التحكم المالي</span>
+        <span id="vaultChip" class="hero-chip">جارٍ الفحص…</span>
+      </div>
+      <div class="hero-value">محفظتي وبصيرة</div>
+      <div class="hero-chips">
+        <span class="hero-chip hero-chip-ok">تشفير AES-256 محلي</span>
+        <span id="bioChip" class="hero-chip">البصمة</span>
+      </div>
+    </section>
+
+    <section id="launcherGrid" class="launcher-grid" aria-label="التطبيقات"></section>
+  </main>
+  <script type="module" src="./src/app.mjs"></script>
+  <script type="module" src="../../register-sw.mjs"></script>
+</body>
+</html>
