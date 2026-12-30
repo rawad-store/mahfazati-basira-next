@@ -1,11 +1,11 @@
 {
   "name": "mahfazati-basira-next",
   "private": true,
-  "version": "3.6.2",
+  "version": "3.6.6",
   "type": "module",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
-    "test": "node --test packages/crypto-vault/src/vault.test.mjs packages/crypto-vault/src/session.test.mjs packages/crypto-vault/src/biometrics.test.mjs packages/crypto-vault/src/lockout.test.mjs packages/crypto-vault/src/tab-sync.test.mjs packages/crypto-vault/src/session-cache.test.mjs packages/core-ledger/src/ledger.test.mjs packages/core-ledger/src/phase2.test.mjs packages/core-ledger/src/zakat-base.test.mjs packages/core-ledger/src/wealth.test.mjs packages/core-ledger/src/mutations.test.mjs packages/core-ledger/src/backup-formats.test.mjs packages/core-ledger/src/legacy-crypto.test.mjs packages/core-ledger/src/holdings.test.mjs services/edge-gateway/src/gateway.test.mjs packages/market-data/src/market-data.test.mjs packages/market-data/src/flows.test.mjs",
+    "test": "node --test packages/crypto-vault/src/vault.test.mjs packages/crypto-vault/src/session.test.mjs packages/crypto-vault/src/biometrics.test.mjs packages/crypto-vault/src/lockout.test.mjs packages/crypto-vault/src/tab-sync.test.mjs packages/crypto-vault/src/session-cache.test.mjs packages/core-ledger/src/ledger.test.mjs packages/core-ledger/src/phase2.test.mjs packages/core-ledger/src/zakat-base.test.mjs packages/core-ledger/src/wealth.test.mjs packages/core-ledger/src/mutations.test.mjs packages/core-ledger/src/backup-formats.test.mjs packages/core-ledger/src/legacy-crypto.test.mjs packages/core-ledger/src/holdings.test.mjs packages/core-ledger/src/xirr.test.mjs packages/core-ledger/src/stress.test.mjs packages/core-ledger/src/transfers.test.mjs services/edge-gateway/src/gateway.test.mjs packages/market-data/src/market-data.test.mjs packages/market-data/src/flows.test.mjs",
     "test:vault": "node --test packages/crypto-vault/src/vault.test.mjs",
     "test:ledger": "node --test packages/core-ledger/src/ledger.test.mjs",
     "audit:security": "node scripts/security-audit.mjs",
